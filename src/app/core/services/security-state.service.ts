@@ -19,7 +19,11 @@ import {
   INITIAL_EVIDENCE,
   SIMULATION_SCENARIOS,
   INITIAL_TIMELINE_INC001,
-  INITIAL_PROCESS_TREE_INC001
+  INITIAL_TIMELINE_INC002,
+  INITIAL_TIMELINE_INC003,
+  INITIAL_PROCESS_TREE_INC001,
+  INITIAL_PROCESS_TREE_INC002,
+  INITIAL_PROCESS_TREE_INC003
 } from '../data/mock-data';
 
 export interface ToastMessage {
@@ -44,10 +48,14 @@ export class SecurityStateService {
 
   // Incident Analysis Cache
   readonly incidentTimelines = signal<Record<string, TimelineEvent[]>>({
-    'inc-001': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC001))
+    'inc-001': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC001)),
+    'inc-002': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC002)),
+    'inc-003': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC003))
   });
   readonly incidentProcessTrees = signal<Record<string, ProcessNode>>({
-    'inc-001': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC001))
+    'inc-001': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC001)),
+    'inc-002': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC002)),
+    'inc-003': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC003))
   });
 
   // UI & Toast Notifications
@@ -143,7 +151,14 @@ export class SecurityStateService {
   }
 
   getEvidenceForIncident(incidentId: string): ForensicEvidence[] {
-    return this.evidence().filter(e => e.incidentId === incidentId);
+    const list = this.evidence().filter(e => e.incidentId === incidentId);
+    if (list.length > 0) return list;
+    const inc = this.getIncidentById(incidentId);
+    if (inc) {
+      const hostEvidence = this.evidence().filter(e => e.endpointId === inc.endpointId);
+      if (hostEvidence.length > 0) return hostEvidence;
+    }
+    return this.evidence().slice(0, 3);
   }
 
   verifyEvidenceIntegrity(evidenceId: string): void {
@@ -518,10 +533,14 @@ export class SecurityStateService {
     this.incidents.set(JSON.parse(JSON.stringify(INITIAL_INCIDENTS)));
     this.evidence.set(JSON.parse(JSON.stringify(INITIAL_EVIDENCE)));
     this.incidentTimelines.set({
-      'inc-001': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC001))
+      'inc-001': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC001)),
+      'inc-002': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC002)),
+      'inc-003': JSON.parse(JSON.stringify(INITIAL_TIMELINE_INC003))
     });
     this.incidentProcessTrees.set({
-      'inc-001': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC001))
+      'inc-001': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC001)),
+      'inc-002': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC002)),
+      'inc-003': JSON.parse(JSON.stringify(INITIAL_PROCESS_TREE_INC003))
     });
 
     this.showToast('Environment Reset', 'Baseline telemetry, rule triggers, and incidents successfully restored.', 'info');

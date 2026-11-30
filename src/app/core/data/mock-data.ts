@@ -1012,6 +1012,57 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     fileSize: '84.2 MB',
     isSimulatedDemoValue: true,
     artifactNotes: 'ProcDump artifact targeting LSASS memory space.'
+  },
+  {
+    id: 'evd-005',
+    evidenceId: 'EVD-WIN004-905',
+    incidentId: 'inc-003',
+    endpointId: 'ep-004',
+    hostname: 'WIN-DEV-004',
+    evidenceType: 'Process Information',
+    fileName: 'svchost_hollow_memory.dmp',
+    filePath: 'C:\\Forensics\\Captures\\svchost_pid1040_injected.dmp',
+    collectionTimestamp: '2026-11-25 16:45:00 UTC',
+    sha256Hash: '7b2a63e9f456011bc9321da45ef09bc87123aa1289fe943210ccba5894123490',
+    integrityStatus: 'Verified (SHA-256 Match)',
+    collectionSource: 'Volatile Memory Capture Agent',
+    fileSize: '62.8 MB',
+    isSimulatedDemoValue: true,
+    artifactNotes: 'Hollowed process memory space showing unmapped RWX pages containing shellcode.'
+  },
+  {
+    id: 'evd-006',
+    evidenceId: 'EVD-WIN004-906',
+    incidentId: 'inc-003',
+    endpointId: 'ep-004',
+    hostname: 'WIN-DEV-004',
+    evidenceType: 'Windows Event Logs',
+    fileName: 'Sysmon_Event8_RemoteThread_WIN004.evtx',
+    filePath: 'C:\\Windows\\System32\\Winevt\\Logs\\Microsoft-Windows-Sysmon%4Operational.evtx',
+    collectionTimestamp: '2026-11-25 16:48:30 UTC',
+    sha256Hash: '38a9bc7120dfac8910432bcdef78192348700912abcf5612347890123456789a',
+    integrityStatus: 'Verified (SHA-256 Match)',
+    collectionSource: 'Sysmon EVTX Collector v15.11',
+    fileSize: '12.1 MB',
+    isSimulatedDemoValue: true,
+    artifactNotes: 'Sysmon Event 8 (CreateRemoteThread) from dev_build.exe to svchost.exe (PID 1040).'
+  },
+  {
+    id: 'evd-007',
+    evidenceId: 'EVD-WIN003-907',
+    incidentId: 'inc-002',
+    endpointId: 'ep-003',
+    hostname: 'WIN-ADMIN-003',
+    evidenceType: 'Suspicious Executables',
+    fileName: 'procdump64.exe',
+    filePath: 'C:\\Users\\admin.sys\\Downloads\\procdump64.exe',
+    collectionTimestamp: '2026-11-26 11:15:30 UTC',
+    sha256Hash: '8410293847561029384756102938475610293847561029384756102938475610',
+    integrityStatus: 'Verified (SHA-256 Match)',
+    collectionSource: 'Endpoint Binary Quarantine',
+    fileSize: '648 KB',
+    isSimulatedDemoValue: true,
+    artifactNotes: 'Sysinternals Procdump binary signed by Microsoft, leveraged as LOLBIN for credential dumping.'
   }
 ];
 
@@ -1521,5 +1572,197 @@ export const INITIAL_PROCESS_TREE_INC001: ProcessNode = {
     }
   ]
 };
+
+export const INITIAL_TIMELINE_INC002: TimelineEvent[] = [
+  {
+    id: 'tl-201',
+    timestamp: '11:14:05 UTC',
+    title: 'Privileged Terminal Session Spawned',
+    description: 'Elevated cmd.exe shell launched by corp\\admin.sys on Domain Controller WIN-ADMIN-003',
+    phase: 'Initial Access',
+    severity: 'Informational',
+    mitreTechnique: 'T1078.002 – Domain Accounts',
+    processName: 'cmd.exe',
+    pid: 4100,
+    eventRefId: 'evt-2001'
+  },
+  {
+    id: 'tl-202',
+    timestamp: '11:14:15 UTC',
+    title: 'Sysinternals ProcDump Invoked',
+    description: 'procdump64.exe executed with flags targeting lsass.exe process ID 652',
+    phase: 'Credential Access',
+    severity: 'Critical',
+    mitreTechnique: 'T1003.001 – LSASS Memory',
+    processName: 'procdump64.exe',
+    pid: 9112,
+    eventRefId: 'evt-2002'
+  },
+  {
+    id: 'tl-203',
+    timestamp: '11:14:22 UTC',
+    title: 'Full LSASS Minidump Written to Public Path',
+    description: 'LSASS process memory written to C:\\Users\\Public\\lsass.dmp (84.2 MB) (Sigma Rule SIG-WIN-005 triggered)',
+    phase: 'Collection',
+    severity: 'Critical',
+    mitreTechnique: 'T1003.001 – LSASS Memory',
+    processName: 'procdump64.exe',
+    pid: 9112,
+    eventRefId: 'evt-1008'
+  },
+  {
+    id: 'tl-204',
+    timestamp: '11:15:30 UTC',
+    title: 'SOC Isolation Protocol Initiated',
+    description: 'Analyst Aarya triggered network isolation and forced credential rotation for domain admin',
+    phase: 'Containment',
+    severity: 'High',
+    mitreTechnique: 'M1040 – Behavior Prevention',
+    processName: 'argus-sensor.exe',
+    pid: 1104,
+    eventRefId: 'evt-2003'
+  }
+];
+
+export const INITIAL_PROCESS_TREE_INC002: ProcessNode = {
+  processId: 1040,
+  parentProcessId: 688,
+  processName: 'services.exe',
+  imagePath: 'C:\\Windows\\System32\\services.exe',
+  commandLine: 'C:\\Windows\\System32\\services.exe',
+  startTime: '06:00:00 UTC',
+  isSuspicious: false,
+  threatLevel: 'Benign',
+  associatedEventIds: [],
+  children: [
+    {
+      processId: 652,
+      parentProcessId: 1040,
+      processName: 'lsass.exe',
+      imagePath: 'C:\\Windows\\System32\\lsass.exe',
+      commandLine: 'C:\\Windows\\System32\\lsass.exe',
+      startTime: '06:00:02 UTC',
+      isSuspicious: false,
+      threatLevel: 'Benign',
+      associatedEventIds: ['evt-1008'],
+      children: []
+    },
+    {
+      processId: 4100,
+      parentProcessId: 1040,
+      processName: 'cmd.exe',
+      imagePath: 'C:\\Windows\\System32\\cmd.exe',
+      commandLine: 'C:\\Windows\\System32\\cmd.exe /k',
+      startTime: '11:14:05 UTC',
+      isSuspicious: false,
+      threatLevel: 'Low',
+      associatedEventIds: [],
+      children: [
+        {
+          processId: 9112,
+          parentProcessId: 4100,
+          processName: 'procdump64.exe',
+          imagePath: 'C:\\Users\\admin.sys\\Downloads\\procdump64.exe',
+          commandLine: 'procdump64.exe -ma 652 C:\\Users\\Public\\lsass.dmp',
+          startTime: '11:14:22 UTC',
+          isSuspicious: true,
+          threatLevel: 'Critical',
+          associatedEventIds: ['evt-1008'],
+          children: []
+        }
+      ]
+    }
+  ]
+};
+
+export const INITIAL_TIMELINE_INC003: TimelineEvent[] = [
+  {
+    id: 'tl-301',
+    timestamp: '16:40:02 UTC',
+    title: 'Unsigned Binary Executed in Dev Environment',
+    description: 'dev_build.exe executed by corp\\dev.ops on workstation WIN-DEV-004',
+    phase: 'Execution',
+    severity: 'Medium',
+    mitreTechnique: 'T1204.002 – Malicious File',
+    processName: 'dev_build.exe',
+    pid: 5312,
+    eventRefId: 'evt-3001'
+  },
+  {
+    id: 'tl-302',
+    timestamp: '16:40:12 UTC',
+    title: 'Suspicious Memory Allocation (PAGE_EXECUTE_READWRITE)',
+    description: 'VirtualAllocEx called on target svchost.exe PID 1040 with RWX permissions',
+    phase: 'Defense Evasion',
+    severity: 'High',
+    mitreTechnique: 'T1055 – Process Injection',
+    processName: 'dev_build.exe',
+    pid: 5312,
+    eventRefId: 'evt-3002'
+  },
+  {
+    id: 'tl-303',
+    timestamp: '16:40:20 UTC',
+    title: 'Remote Thread Injected into svchost.exe',
+    description: 'CreateRemoteThread invoked targeting legitimate service host (Sigma Rule SIG-WIN-003 triggered)',
+    phase: 'Privilege Escalation',
+    severity: 'Critical',
+    mitreTechnique: 'T1055.012 – Process Hollowing',
+    processName: 'svchost.exe',
+    pid: 1040,
+    eventRefId: 'evt-3003'
+  },
+  {
+    id: 'tl-304',
+    timestamp: '16:42:00 UTC',
+    title: 'Host Isolated and Process Terminated',
+    description: 'Injected svchost instance terminated and host WIN-DEV-004 placed under forensic quarantine',
+    phase: 'Containment',
+    severity: 'High',
+    mitreTechnique: 'M1040 – Behavior Prevention',
+    processName: 'argus-sensor.exe',
+    pid: 1104,
+    eventRefId: 'evt-3004'
+  }
+];
+
+export const INITIAL_PROCESS_TREE_INC003: ProcessNode = {
+  processId: 688,
+  parentProcessId: 4,
+  processName: 'services.exe',
+  imagePath: 'C:\\Windows\\System32\\services.exe',
+  commandLine: 'C:\\Windows\\System32\\services.exe',
+  startTime: '04:00:00 UTC',
+  isSuspicious: false,
+  threatLevel: 'Benign',
+  associatedEventIds: [],
+  children: [
+    {
+      processId: 1040,
+      parentProcessId: 688,
+      processName: 'svchost.exe',
+      imagePath: 'C:\\Windows\\System32\\svchost.exe',
+      commandLine: 'C:\\Windows\\system32\\svchost.exe -k netsvcs -p',
+      startTime: '04:00:10 UTC',
+      isSuspicious: true,
+      threatLevel: 'Critical',
+      associatedEventIds: ['evt-3003'],
+      children: []
+    },
+    {
+      processId: 5312,
+      parentProcessId: 2190,
+      processName: 'dev_build.exe',
+      imagePath: 'C:\\Users\\dev.ops\\AppData\\Local\\Temp\\dev_build.exe',
+      commandLine: '"C:\\Users\\dev.ops\\AppData\\Local\\Temp\\dev_build.exe" --inject',
+      startTime: '16:40:02 UTC',
+      isSuspicious: true,
+      threatLevel: 'High',
+      associatedEventIds: ['evt-3001', 'evt-3002'],
+      children: []
+    }
+  ]
+};
+
 
 

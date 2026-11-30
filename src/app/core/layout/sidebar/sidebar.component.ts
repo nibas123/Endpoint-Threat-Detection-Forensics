@@ -224,6 +224,20 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             </div>
           </div>
 
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-slate-400">PostgreSQL Database (Supabase)</label>
+              <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                CONFIGURED
+              </span>
+            </div>
+            <div class="p-2.5 rounded bg-slate-900 border border-slate-800 font-mono text-[10px] space-y-1">
+              <div class="text-slate-300 truncate"><span class="text-slate-400">Host:</span> db.xyezqajnjmnlfqjlylbk.supabase.co:5432</div>
+              <div class="text-slate-300"><span class="text-slate-400">Database:</span> postgres &bull; <span class="text-slate-400">User:</span> postgres</div>
+              <div class="text-sky-400 text-[9px]">Schema: supabase/schema.sql (RLS Protected)</div>
+            </div>
+          </div>
+
           <div class="pt-2 flex justify-between items-center text-[11px] text-slate-400">
             <span>Environment Build</span>
             <span class="font-mono text-slate-300">ARGUS-MTECH-2026.11</span>

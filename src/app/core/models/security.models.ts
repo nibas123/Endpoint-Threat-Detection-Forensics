@@ -65,6 +65,7 @@ export interface Endpoint {
   };
   runningProcesses: ProcessItem[];
   networkConnections: NetworkConnection[];
+  isIsolated?: boolean;
 }
 
 export interface SecurityEvent {

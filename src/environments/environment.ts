@@ -1,0 +1,14 @@
+export const environment = {
+  production: false,
+  appName: 'ARGUS | Endpoint Security & Forensics',
+  investigatorName: 'Aarya',
+  supabase: {
+    projectId: 'xyezqajnjmnlfqjlylbk',
+    url: 'https://xyezqajnjmnlfqjlylbk.supabase.co',
+    host: 'db.xyezqajnjmnlfqjlylbk.supabase.co',
+    port: 5432,
+    database: 'postgres',
+    user: 'postgres',
+    connectionString: 'postgresql://postgres:[YOUR-DATABASE-PASSWORD]@db.xyezqajnjmnlfqjlylbk.supabase.co:5432/postgres'
+  }
+};
