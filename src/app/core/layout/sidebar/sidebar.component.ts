@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { SecurityStateService } from '../../services/security-state.service';
+import { AuthService } from '../../services/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 @Component({
@@ -168,21 +169,29 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         <!-- User Profile & Quick Settings -->
         <div class="flex items-center justify-between px-1">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400 font-semibold text-xs shrink-0">
-              AS
+            <div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400 font-semibold text-xs shrink-0 font-mono">
+              {{ auth.currentUser()?.avatarInitials || 'AS' }}
             </div>
             <div class="min-w-0">
-              <div class="text-xs font-medium text-slate-200 truncate">Aarya</div>
-              <div class="text-[10px] text-slate-300 truncate">Lead Forensic Analyst</div>
+              <div class="text-xs font-medium text-slate-200 truncate">{{ auth.currentUser()?.displayName || 'Aarya' }}</div>
+              <div class="text-[10px] text-slate-400 truncate">{{ auth.currentUser()?.role || 'Lead Forensic Analyst' }}</div>
             </div>
           </div>
 
-          <button 
-            (click)="toggleSettingsModal()"
-            title="System Configuration"
-            class="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 rounded transition-colors">
-            <app-icon name="settings" [size]="15"></app-icon>
-          </button>
+          <div class="flex items-center gap-0.5">
+            <button 
+              (click)="toggleSettingsModal()"
+              title="System Configuration"
+              class="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 rounded transition-colors">
+              <app-icon name="settings" [size]="14"></app-icon>
+            </button>
+            <button 
+              (click)="onLogout()"
+              title="Sign Out / Lock Terminal"
+              class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors">
+              <app-icon name="log-out" [size]="14"></app-icon>
+            </button>
+          </div>
         </div>
       </div>
     </aside>
@@ -257,9 +266,15 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class SidebarComponent {
   state = inject(SecurityStateService);
+  auth = inject(AuthService);
   showSettingsModal = false;
 
   toggleSettingsModal(): void {
     this.showSettingsModal = !this.showSettingsModal;
+  }
+
+  onLogout(): void {
+    this.state.showToast('Session Terminated', 'Forensic workstation locked. Signed out successfully.', 'info');
+    this.auth.logout();
   }
 }

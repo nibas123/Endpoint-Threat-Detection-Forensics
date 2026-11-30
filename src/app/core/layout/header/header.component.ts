@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, NavigationEnd, RouterModule } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { SecurityStateService } from '../../services/security-state.service';
+import { AuthService } from '../../services/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 @Component({
@@ -105,14 +106,34 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           </div>
         </div>
 
-        <!-- User Profile Chip -->
-        <div class="flex items-center gap-2 pl-2 border-l border-slate-800">
-          <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white font-semibold text-xs shadow-inner">
-            A
-          </div>
-          <div class="hidden xl:block text-left">
-            <div class="text-xs font-medium text-slate-200">Aarya</div>
-            <div class="text-[10px] text-slate-300">Lead Investigator</div>
+        <!-- User Profile Chip with Dropdown -->
+        <div class="relative">
+          <button 
+            (click)="showUserMenu = !showUserMenu"
+            class="flex items-center gap-2 pl-2 border-l border-slate-800 hover:opacity-90 transition-opacity">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white font-semibold text-xs shadow-inner font-mono">
+              {{ auth.currentUser()?.avatarInitials || 'AS' }}
+            </div>
+            <div class="hidden xl:block text-left">
+              <div class="text-xs font-medium text-slate-200">{{ auth.currentUser()?.displayName || 'Aarya' }}</div>
+              <div class="text-[10px] text-slate-400">{{ auth.currentUser()?.role || 'Lead Investigator' }}</div>
+            </div>
+          </button>
+
+          <!-- User Menu Dropdown -->
+          <div 
+            *ngIf="showUserMenu" 
+            class="absolute right-0 mt-2 w-56 bg-[#0e1626] border border-[#253755] rounded-xl shadow-2xl z-50 p-2 text-xs">
+            <div class="p-2 border-b border-slate-800">
+              <div class="font-bold text-slate-200">{{ auth.currentUser()?.displayName || 'Aarya' }}</div>
+              <div class="text-[10px] text-slate-400 font-mono mt-0.5">{{ auth.currentUser()?.clearanceLevel || 'TS-SCI Clearance' }}</div>
+            </div>
+            <button 
+              (click)="logout()"
+              class="w-full mt-1.5 p-2 rounded-lg text-left text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors font-medium text-xs">
+              <app-icon name="log-out" [size]="14"></app-icon>
+              <span>Lock Workstation / Sign Out</span>
+            </button>
           </div>
         </div>
       </div>
@@ -121,12 +142,20 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
 })
 export class HeaderComponent implements OnInit, OnDestroy {
   state = inject(SecurityStateService);
+  auth = inject(AuthService);
   router = inject(Router);
 
   currentPageTitle: string = 'Overview';
   currentUtcTime: string = '';
   showNotifications: boolean = false;
+  showUserMenu: boolean = false;
   private clockTimer: any;
+
+  logout(): void {
+    this.showUserMenu = false;
+    this.state.showToast('Session Ended', 'Terminal locked. Redirecting to login...', 'info');
+    this.auth.logout();
+  }
 
   ngOnInit(): void {
     this.updateClock();
