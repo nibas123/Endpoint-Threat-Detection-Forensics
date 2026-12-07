@@ -1,9 +1,16 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterModule, Router } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SecurityStateService } from '../../core/services/security-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
+import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
+import { TabsComponent, ArgusTabItem } from '../../shared/components/ui/tabs.component';
+import { TimelineItemComponent } from '../../shared/components/ui/timeline-item.component';
+import { ProcessTreeNodeComponent } from '../../shared/components/ui/process-tree-node.component';
+import { CodeViewerComponent } from '../../shared/components/ui/code-viewer.component';
+import { EmptyStateComponent } from '../../shared/components/ui/empty-state.component';
 import {
   SecurityIncident,
   TimelineEvent,
@@ -16,351 +23,362 @@ import {
 @Component({
   selector: 'app-investigation-workspace',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, IconComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    FormsModule,
+    IconComponent,
+    SeverityBadgeComponent,
+    StatusBadgeComponent,
+    TabsComponent,
+    TimelineItemComponent,
+    ProcessTreeNodeComponent,
+    CodeViewerComponent,
+    EmptyStateComponent
+  ],
   template: `
-    <div *ngIf="incident" class="space-y-6">
-      <!-- Breadcrumb & Top Bar -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
-        <div class="flex items-center gap-3">
-          <a routerLink="/incidents" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
-            <app-icon name="chevron-right" [size]="14" classNames="rotate-180"></app-icon>
+    <div *ngIf="incident" class="space-y-5">
+      <!-- Top Case Header -->
+      <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-line">
+        <div class="flex items-start gap-3 min-w-0">
+          <a
+            routerLink="/incidents"
+            title="Back to Incidents"
+            aria-label="Back to Incidents"
+            class="mt-0.5 min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-secondary hover:text-ink-primary transition-colors shrink-0">
+            <app-icon name="chevron-left" [size]="15"></app-icon>
           </a>
-          <div>
-            <div class="flex items-center gap-2.5">
-              <span class="font-mono text-xs font-bold text-sky-400 bg-sky-950/80 px-2 py-0.5 rounded border border-sky-800/60">
+
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-semibold text-accent-text bg-accent-soft px-2 py-0.5 rounded border border-accent-border">
                 {{ incident.incidentNumber }}
               </span>
-              <h1 class="text-lg font-bold text-slate-100 tracking-tight">{{ incident.title }}</h1>
-              <span 
-                class="px-2 py-0.5 rounded text-[10px] font-bold font-mono"
-                [ngClass]="incident.severity === 'Critical' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'">
-                {{ incident.severity }}
+              <app-severity-badge [severity]="incident.severity"></app-severity-badge>
+              <app-status-badge [status]="incident.status"></app-status-badge>
+              <span
+                *ngIf="incident.isSimulated"
+                class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-surface-secondary border border-line text-ink-secondary">
+                SIMULATED
               </span>
             </div>
-            <p class="text-xs text-slate-400 font-mono mt-0.5">
-              Target: <a [routerLink]="['/endpoints', incident.endpointId]" class="text-sky-300 hover:underline">{{ incident.hostname }}</a> 
-              &bull; First Observed: {{ incident.firstObserved }} &bull; Analyst: {{ incident.analystAssigned }}
-            </p>
+
+            <h1 class="text-lg font-semibold text-ink-primary tracking-tight mt-1.5 leading-snug">
+              {{ incident.title }}
+            </h1>
+
+            <div class="text-xs font-mono text-ink-secondary mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <a [routerLink]="['/endpoints', incident.endpointId]" class="text-accent-text hover:underline font-semibold">
+                {{ incident.hostname }}
+              </a>
+              <span>&middot;</span>
+              <span>Detected {{ incident.firstObserved }}</span>
+              <span>&middot;</span>
+              <span class="font-sans">Analyst: {{ incident.analystAssigned }}</span>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <!-- Status Selector Dropdown -->
-          <div class="flex items-center gap-1.5 bg-[#0e1626] px-3 py-1.5 rounded-lg border border-[#1e2d47] text-xs">
-            <span class="text-slate-400">Status:</span>
-            <select 
-              [ngModel]="incident.status" 
-              (ngModelChange)="changeStatus($event)"
-              class="bg-transparent text-sky-300 font-semibold focus:outline-none cursor-pointer">
-              <option value="New">New</option>
-              <option value="Investigating">Investigating</option>
-              <option value="Contained">Contained</option>
-              <option value="Resolved">Resolved</option>
-              <option value="False Positive">False Positive</option>
-            </select>
-          </div>
+        <!-- Case Actions -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            [ngModel]="incident.status"
+            (ngModelChange)="changeStatus($event)"
+            aria-label="Investigation status"
+            class="argus-input px-2.5 py-1.5 text-xs font-medium cursor-pointer">
+            <option value="New">Status: New</option>
+            <option value="Investigating">Status: Investigating</option>
+            <option value="Contained">Status: Contained</option>
+            <option value="Resolved">Status: Resolved</option>
+            <option value="False Positive">Status: False Positive</option>
+          </select>
 
-          <a 
+          <a
             [routerLink]="['/reports']"
-            [queryParams]="{ incident: incident.id }"
-            class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm">
-            <app-icon name="printer" [size]="14"></app-icon>
-            <span>Generate Forensic Report</span>
+            [queryParams]="{ template: 'investigation', incident: incident.id }"
+            class="inline-flex items-center gap-1.5 px-3 min-h-[36px] py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors">
+            <app-icon name="printer" [size]="13"></app-icon>
+            <span>Generate Report</span>
           </a>
         </div>
       </div>
 
-      <!-- High Level Incident Summary Card -->
-      <div class="p-4 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 text-xs font-sans">
-        <div>
-          <span class="text-slate-400 text-[11px] block">Calculated Threat Risk</span>
-          <div class="mt-1 flex items-baseline gap-1">
-            <span class="text-2xl font-bold font-mono text-red-400">{{ incident.riskScore }}</span>
-            <span class="text-[11px] text-slate-400">/ 100</span>
+      <!-- Compact Case Posture Strip -->
+      <div class="argus-panel grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-line">
+        <div class="px-4 py-2.5">
+          <div class="text-[11px] text-ink-secondary">Risk Score</div>
+          <div class="text-base font-semibold font-mono tabular-nums mt-0.5" style="color: var(--sev-critical-text);">
+            {{ incident.riskScore }}<span class="text-xs text-ink-muted">/100</span>
           </div>
         </div>
-
-        <div>
-          <span class="text-slate-400 text-[11px] block">Correlated Telemetry</span>
-          <div class="mt-1 font-mono text-xl font-bold text-slate-100">{{ incident.correlatedEventIds.length }} Events</div>
+        <div class="px-4 py-2.5">
+          <div class="text-[11px] text-ink-secondary">Correlated Events</div>
+          <div class="text-base font-semibold font-mono text-ink-primary tabular-nums mt-0.5">{{ incident.correlatedEventIds.length }}</div>
         </div>
-
-        <div>
-          <span class="text-slate-400 text-[11px] block">Triggered Sigma Rules</span>
-          <div class="mt-1 font-mono text-xl font-bold text-indigo-300">{{ incident.correlatedRuleIds.length }} Rules</div>
+        <div class="px-4 py-2.5">
+          <div class="text-[11px] text-ink-secondary">Sigma Rules</div>
+          <div class="text-base font-semibold font-mono text-accent-text tabular-nums mt-0.5">{{ incident.correlatedRuleIds.length }}</div>
         </div>
-
-        <div>
-          <span class="text-slate-400 text-[11px] block">MITRE ATT&amp;CK Tactics</span>
-          <div class="mt-1 font-mono text-xl font-bold text-sky-400">{{ incident.mitreTechniques.length }} Techniques</div>
+        <div class="px-4 py-2.5">
+          <div class="text-[11px] text-ink-secondary">MITRE Techniques</div>
+          <div class="text-base font-semibold font-mono text-ink-primary tabular-nums mt-0.5">{{ incident.mitreTechniques.length }}</div>
         </div>
-
-        <div>
-          <span class="text-slate-400 text-[11px] block">Forensic Artifacts</span>
-          <div class="mt-1 font-mono text-xl font-bold text-emerald-400">{{ getAssociatedEvidence().length }} Items</div>
+        <div class="px-4 py-2.5">
+          <div class="text-[11px] text-ink-secondary">Forensic Artifacts</div>
+          <div class="text-base font-semibold font-mono tabular-nums mt-0.5" style="color: var(--sev-healthy-text);">{{ getAssociatedEvidence().length }}</div>
         </div>
-
-        <div>
-          <span class="text-slate-400 text-[11px] block">Investigation Duration</span>
-          <div class="mt-1 font-mono text-base font-bold text-slate-200">22.4 seconds</div>
+        <div class="px-4 py-2.5">
+          <div class="text-[11px] text-ink-secondary">Case Timeline</div>
+          <div class="text-base font-semibold font-mono text-ink-primary tabular-nums mt-0.5">{{ timelineEvents.length }} steps</div>
         </div>
       </div>
 
-      <!-- Navigation Tabs (7 Specialized Forensic Tabs) -->
-      <div class="border-b border-slate-800 flex flex-wrap items-center gap-2 text-xs font-medium pb-2">
-        <button 
-          *ngFor="let tab of tabs" 
-          (click)="activeTab = tab.id"
-          [class]="activeTab === tab.id ? 'bg-sky-500/15 text-sky-300 border border-sky-500/40' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 border border-transparent'"
-          class="px-3.5 py-2 transition-all rounded-lg flex items-center gap-2">
-          <app-icon [name]="tab.icon" [size]="14"></app-icon>
-          <span>{{ tab.label }}</span>
-        </button>
-      </div>
+      <!-- Investigation Tabs -->
+      <app-tabs
+        [tabs]="tabs"
+        [activeTab]="activeTab"
+        (tabChange)="activeTab = $event">
+      </app-tabs>
 
-      <!-- ==================== TAB A: OVERVIEW ==================== -->
-      <div *ngIf="activeTab === 'overview'" class="space-y-6">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div class="lg:col-span-2 space-y-6">
-            <!-- Root Cause Hypothesis -->
-            <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-              <h3 class="text-sm font-semibold text-slate-100 mb-2 flex items-center gap-2">
-                <app-icon name="search" [size]="16" classNames="text-sky-400"></app-icon>
-                Root Cause Hypothesis &amp; Incident Summary
-              </h3>
-              <p class="text-xs text-slate-300 leading-relaxed">{{ incident.description }}</p>
-              <div *ngIf="incident.rootCauseHypothesis" class="mt-3 p-3 rounded-lg bg-[#070b14] border border-slate-800 text-xs">
-                <strong class="text-sky-400">Investigator Finding:</strong>
-                <span class="text-slate-200 ml-1">{{ incident.rootCauseHypothesis }}</span>
-              </div>
+      <!-- ==================== TAB 1: ATTACK TIMELINE ==================== -->
+      <div *ngIf="activeTab === 'timeline'" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 argus-panel p-5">
+          <div class="flex items-center justify-between mb-4 pb-3 border-b border-line-subtle">
+            <div>
+              <h2 class="text-sm font-semibold text-ink-primary">Chronological Attack Timeline</h2>
+              <p class="text-xs text-ink-secondary mt-0.5">Select any milestone to inspect correlated event details.</p>
             </div>
+            <span class="text-[11px] font-mono text-ink-secondary">{{ timelineEvents.length }} milestones</span>
+          </div>
 
-            <!-- Event Correlation Reason -->
-            <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-              <h3 class="text-sm font-semibold text-slate-100 mb-2 flex items-center gap-2">
-                <app-icon name="git-branch" [size]="16" classNames="text-indigo-400"></app-icon>
-                Event Correlation Logic
-              </h3>
-              <p class="text-xs text-slate-300 leading-relaxed font-mono text-[11px] bg-[#070b14] p-3 rounded-lg border border-slate-800">
-                {{ incident.correlationReason }}
+          <div *ngIf="timelineEvents.length > 0">
+            <app-timeline-item
+              *ngFor="let item of timelineEvents; let last = last"
+              [item]="item"
+              [isLast]="last"
+              [selected]="selectedTimelineEvent?.id === item.id"
+              (select)="selectedTimelineEvent = $event">
+            </app-timeline-item>
+          </div>
+
+          <app-empty-state
+            *ngIf="timelineEvents.length === 0"
+            icon="clock"
+            title="No timeline events reconstructed">
+          </app-empty-state>
+        </div>
+
+        <!-- Right Context Column: Selected Milestone & MITRE Summary -->
+        <aside class="lg:col-span-4 space-y-4">
+          <div class="argus-panel p-4 space-y-3">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Milestone Detail</h3>
+            <ng-container *ngIf="selectedTimelineEvent as sel; else selectPrompt">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-semibold text-accent-text">{{ sel.timestamp }}</span>
+                <app-severity-badge [severity]="sel.severity"></app-severity-badge>
+              </div>
+              <div class="text-sm font-semibold text-ink-primary">{{ sel.title }}</div>
+              <dl class="space-y-1.5 text-xs pt-2 border-t border-line-subtle">
+                <div class="flex justify-between">
+                  <dt class="text-ink-secondary">Phase</dt>
+                  <dd class="font-medium text-ink-primary">{{ sel.phase }}</dd>
+                </div>
+                <div class="flex justify-between">
+                  <dt class="text-ink-secondary">Endpoint</dt>
+                  <dd class="font-mono text-ink-primary">{{ incident.hostname }}</dd>
+                </div>
+                <div class="flex justify-between">
+                  <dt class="text-ink-secondary">Process</dt>
+                  <dd class="font-mono text-ink-primary">{{ sel.processName || 'N/A' }} (PID {{ sel.pid || '—' }})</dd>
+                </div>
+                <div *ngIf="sel.mitreTechnique" class="flex justify-between">
+                  <dt class="text-ink-secondary">MITRE ATT&amp;CK</dt>
+                  <dd class="font-mono text-accent-text">{{ sel.mitreTechnique }}</dd>
+                </div>
+              </dl>
+              <app-code-viewer [code]="sel.description" language="text" title="Telemetry Payload"></app-code-viewer>
+            </ng-container>
+            <ng-template #selectPrompt>
+              <p class="text-xs text-ink-secondary leading-relaxed">
+                Click any milestone on the chronological timeline to inspect process context, MITRE mapping, and command payload.
               </p>
-            </div>
+            </ng-template>
           </div>
 
-          <!-- Right Column: Host & Triggered Rules Checklist -->
-          <div class="space-y-6">
-            <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-              <h3 class="text-sm font-semibold text-slate-100 mb-3 flex items-center gap-2">
-                <app-icon name="file-code" [size]="16" classNames="text-amber-400"></app-icon>
-                Triggered Sigma Detection Rules
-              </h3>
-              <div class="space-y-2">
-                <div 
-                  *ngFor="let ruleId of incident.correlatedRuleIds" 
-                  class="p-2.5 rounded-lg bg-[#070b14] border border-slate-800 flex items-center justify-between text-xs">
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono text-sky-400 font-bold text-[11px]">{{ ruleId }}</span>
-                    <span class="text-slate-300 font-medium truncate max-w-[170px]">
-                      {{ getRuleTitle(ruleId) }}
-                    </span>
-                  </div>
-                  <a routerLink="/rules" class="text-slate-400 hover:text-sky-400">
-                    <app-icon name="external-link" [size]="13"></app-icon>
-                  </a>
-                </div>
-              </div>
+          <div class="argus-panel p-4 space-y-2.5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">MITRE Techniques</h3>
+            <div class="flex flex-wrap gap-1.5">
+              <span
+                *ngFor="let t of incident.mitreTechniques"
+                class="px-2 py-1 rounded text-[11px] font-mono bg-surface-secondary border border-line text-ink-primary">
+                <strong class="text-accent-text">{{ t.id }}</strong> &middot; {{ t.name }}
+              </span>
             </div>
           </div>
-        </div>
+        </aside>
       </div>
 
-      <!-- ==================== TAB B: ATTACK TIMELINE ==================== -->
-      <div *ngIf="activeTab === 'timeline'" class="space-y-6">
-        <div class="p-6 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <div class="flex items-center justify-between mb-6">
+      <!-- ==================== TAB 2: PROCESS LINEAGE TREE ==================== -->
+      <div *ngIf="activeTab === 'processTree'" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-8 argus-panel p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line-subtle">
             <div>
-              <h3 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <app-icon name="clock" [size]="16" classNames="text-sky-400"></app-icon>
-                Chronological Attack Timeline Reconstruction
-              </h3>
-              <p class="text-xs text-slate-400 mt-0.5">Sequential attack staging from initial access to persistence establishment.</p>
+              <h2 class="text-sm font-semibold text-ink-primary">Process Lineage Tree</h2>
+              <p class="text-xs text-ink-secondary mt-0.5">Parent-child execution hierarchy on {{ incident.hostname }}.</p>
             </div>
-            <span class="text-xs font-mono text-slate-400">{{ timelineEvents.length }} Forensic Milestones</span>
+            <div class="flex items-center gap-4 text-[11px] text-ink-secondary">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full" style="background-color: var(--sev-critical-dot);"></span>Suspicious
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full" style="background-color: var(--sev-info-dot);"></span>Benign
+              </span>
+            </div>
           </div>
 
-          <!-- Chronological Visual Timeline Flow -->
-          <div class="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-800">
-            <div 
-              *ngFor="let item of timelineEvents; let i = index" 
-              class="relative group cursor-pointer"
-              (click)="selectedTimelineEvent = item">
-              
-              <!-- Timeline Node Marker -->
-              <div 
-                class="absolute -left-6 top-1 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all"
-                [ngClass]="{
-                  'bg-red-500 border-red-300 shadow-md shadow-red-500/50': item.severity === 'Critical',
-                  'bg-orange-500 border-orange-300 shadow-md shadow-orange-500/50': item.severity === 'High',
-                  'bg-amber-500 border-amber-300': item.severity === 'Medium',
-                  'bg-sky-500 border-sky-300': item.severity === 'Low' || item.severity === 'Informational'
-                }">
-                <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+          <div *ngIf="processTree; else noTree" class="overflow-x-auto">
+            <app-process-tree-node
+              [node]="processTree"
+              [depth]="0"
+              [selectedPid]="selectedProcessNode?.processId ?? null"
+              (selectNode)="selectedProcessNode = $event">
+            </app-process-tree-node>
+          </div>
+
+          <ng-template #noTree>
+            <app-empty-state icon="git-branch" title="No process lineage captured for this incident"></app-empty-state>
+          </ng-template>
+        </div>
+
+        <aside class="lg:col-span-4 argus-panel p-4 space-y-3 h-fit">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Selected Process Node</h3>
+          <ng-container *ngIf="selectedProcessNode as pn; else selectNodePrompt">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-sm font-semibold text-ink-primary">{{ pn.processName }}</span>
+              <app-severity-badge *ngIf="pn.threatLevel" [severity]="pn.threatLevel"></app-severity-badge>
+            </div>
+            <dl class="space-y-1.5 text-xs pt-2 border-t border-line-subtle">
+              <div class="flex justify-between">
+                <dt class="text-ink-secondary">Process ID</dt>
+                <dd class="font-mono text-ink-primary">{{ pn.processId }}</dd>
               </div>
+              <div class="flex justify-between">
+                <dt class="text-ink-secondary">Parent PID</dt>
+                <dd class="font-mono text-ink-primary">{{ pn.parentProcessId }}</dd>
+              </div>
+              <div class="flex justify-between">
+                <dt class="text-ink-secondary">Start Time</dt>
+                <dd class="font-mono text-ink-primary">{{ pn.startTime }}</dd>
+              </div>
+            </dl>
+            <app-code-viewer [code]="pn.imagePath" language="text" title="Image Path"></app-code-viewer>
+            <app-code-viewer [code]="pn.commandLine" language="command" title="Command Line"></app-code-viewer>
+          </ng-container>
+          <ng-template #selectNodePrompt>
+            <p class="text-xs text-ink-secondary leading-relaxed">
+              Click any node in the execution tree to inspect its full binary image path and command line arguments.
+            </p>
+          </ng-template>
+        </aside>
+      </div>
 
-              <!-- Timeline Event Box -->
-              <div 
-                class="p-4 rounded-xl bg-[#070b14] border border-[#1a2538] hover:border-sky-500/50 transition-all text-xs"
-                [ngClass]="selectedTimelineEvent?.id === item.id ? 'ring-1 ring-sky-500 border-sky-500 bg-[#0e172a]' : ''">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-1.5">
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono text-sky-400 font-bold text-xs">{{ item.timestamp }}</span>
-                    <span class="text-slate-400 font-mono text-[10px]">PID: {{ item.pid || 'N/A' }}</span>
-                    <span class="text-slate-200 font-bold text-xs">{{ item.title }}</span>
-                  </div>
-                  <div class="flex items-center gap-1.5">
-                    <span *ngIf="item.mitreTechnique" class="font-mono text-[10px] text-sky-300 bg-sky-950 px-1.5 py-0.5 rounded border border-sky-800/40">
-                      {{ item.mitreTechnique }}
-                    </span>
-                    <span 
-                      class="px-2 py-0.5 rounded text-[10px] font-semibold"
-                      [ngClass]="item.severity === 'Critical' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : (item.severity === 'High' ? 'bg-orange-500/20 text-orange-300' : 'bg-slate-800 text-slate-300')">
-                      {{ item.severity }}
-                    </span>
-                  </div>
+      <!-- ==================== TAB 3: INCIDENT OVERVIEW ==================== -->
+      <div *ngIf="activeTab === 'overview'" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 space-y-5">
+          <div class="argus-panel p-5 space-y-3">
+            <h2 class="text-sm font-semibold text-ink-primary">Incident Summary &amp; Root Cause Hypothesis</h2>
+            <p class="text-xs text-ink-secondary leading-relaxed">{{ incident.description }}</p>
+            <div *ngIf="incident.rootCauseHypothesis" class="p-3 rounded-md bg-surface-secondary border border-line text-xs">
+              <span class="font-semibold text-accent-text">Root Cause Hypothesis: </span>
+              <span class="text-ink-primary">{{ incident.rootCauseHypothesis }}</span>
+            </div>
+          </div>
+
+          <div class="argus-panel p-5 space-y-2.5">
+            <h2 class="text-sm font-semibold text-ink-primary">Correlation Rationale</h2>
+            <app-code-viewer [code]="incident.correlationReason" language="text" title="Automated Grouping Logic"></app-code-viewer>
+          </div>
+        </div>
+
+        <div class="space-y-5">
+          <div class="argus-panel p-4 space-y-3">
+            <h3 class="text-sm font-semibold text-ink-primary">Triggered Sigma Rules</h3>
+            <div class="divide-y divide-line-subtle">
+              <a
+                *ngFor="let ruleId of incident.correlatedRuleIds"
+                [routerLink]="['/rules']"
+                [queryParams]="{ tech: ruleId }"
+                class="py-2 flex items-center justify-between gap-2 hover:text-accent-text transition-colors text-xs">
+                <div class="min-w-0">
+                  <div class="font-mono text-[11px] font-semibold text-accent-text">{{ ruleId }}</div>
+                  <div class="text-ink-primary truncate">{{ getRuleTitle(ruleId) }}</div>
                 </div>
+                <app-icon name="external-link" [size]="12" classNames="text-ink-muted shrink-0"></app-icon>
+              </a>
+            </div>
+          </div>
 
-                <p class="text-slate-300 leading-relaxed font-mono text-[11px] break-all bg-black/40 p-2 rounded border border-slate-900 mt-2">
-                  {{ item.description }}
-                </p>
+          <div class="argus-panel p-4 space-y-2.5">
+            <h3 class="text-sm font-semibold text-ink-primary">MITRE ATT&amp;CK Techniques</h3>
+            <div class="space-y-2">
+              <div
+                *ngFor="let t of incident.mitreTechniques"
+                class="p-2.5 rounded bg-surface-secondary border border-line-subtle text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono font-semibold text-accent-text">{{ t.id }}</span>
+                  <span class="text-[10.5px] text-ink-secondary">{{ t.tactic }}</span>
+                </div>
+                <div class="font-medium text-ink-primary mt-0.5">{{ t.name }}</div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- ==================== TAB C: PROCESS TREE ==================== -->
-      <div *ngIf="activeTab === 'processTree'" class="space-y-6">
-        <div class="p-6 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h3 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <app-icon name="git-branch" [size]="16" classNames="text-sky-400"></app-icon>
-                Correlated Windows Process Execution Tree
-              </h3>
-              <p class="text-xs text-slate-400 mt-0.5">Parent-child lineage displaying malicious process spawning.</p>
-            </div>
-            <div class="flex items-center gap-3 text-xs">
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-red-500"></span> Malicious / Critical</span>
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded bg-slate-600"></span> Benign System Host</span>
-            </div>
+      <!-- ==================== TAB 4: CORRELATED EVENTS ==================== -->
+      <div *ngIf="activeTab === 'correlation'" class="space-y-5">
+        <div class="argus-panel grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-line">
+          <div class="p-4">
+            <div class="text-[11px] text-ink-secondary">Correlation Host Pivot</div>
+            <div class="font-mono text-sm font-semibold text-accent-text mt-1">{{ incident.hostname }}</div>
+            <p class="text-[11px] text-ink-secondary mt-1">Shared authenticated Windows logon session context.</p>
           </div>
-
-          <!-- Tree Visual Hierarchy -->
-          <div *ngIf="processTree" class="p-4 rounded-xl bg-[#070b14] border border-slate-800 overflow-x-auto">
-            <ng-container *ngTemplateOutlet="processNodeTpl; context: { node: processTree, depth: 0 }"></ng-container>
+          <div class="p-4">
+            <div class="text-[11px] text-ink-secondary">Observation Window</div>
+            <div class="font-mono text-xs font-semibold text-ink-primary mt-1">{{ incident.firstObserved }} &rarr; {{ incident.lastObserved }}</div>
+            <p class="text-[11px] text-ink-secondary mt-1">Events grouped within automated 300s temporal threshold.</p>
+          </div>
+          <div class="p-4">
+            <div class="text-[11px] text-ink-secondary">Matched Rule Signatures</div>
+            <div class="font-mono text-sm font-semibold text-ink-primary mt-1">{{ incident.correlatedRuleIds.length }} Sigma Rules</div>
+            <p class="text-[11px] text-ink-secondary mt-1 truncate">{{ incident.correlationReason }}</p>
           </div>
         </div>
 
-        <!-- Node Recursive Template -->
-        <ng-template #processNodeTpl let-node="node" let-depth="depth">
-          <div [style.margin-left.px]="depth * 28" class="relative my-2">
-            <!-- Connecting elbow indicator for children -->
-            <div *ngIf="depth > 0" class="absolute -left-5 top-4 w-4 h-0.5 bg-slate-700"></div>
-            
-            <div 
-              class="p-3.5 rounded-xl border transition-all text-xs"
-              [ngClass]="node.isSuspicious ? 'bg-red-950/25 border-red-500/40 text-red-100 shadow-sm shadow-red-900/20' : 'bg-[#0b1220] border-slate-800 text-slate-300'">
-              
-              <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2">
-                  <span 
-                    class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold"
-                    [ngClass]="node.isSuspicious ? 'bg-red-500/30 text-red-300' : 'bg-slate-800 text-slate-400'">
-                    PID: {{ node.processId }}
-                  </span>
-                  <span class="font-bold text-sm" [ngClass]="node.isSuspicious ? 'text-red-300' : 'text-slate-100'">
-                    {{ node.processName }}
-                  </span>
-                  <span class="text-[11px] text-slate-400 font-mono">PPID: {{ node.parentProcessId }}</span>
-                </div>
-
-                <div class="flex items-center gap-2 text-[11px] font-mono">
-                  <span class="text-slate-400">{{ node.startTime }}</span>
-                  <span 
-                    *ngIf="node.threatLevel"
-                    class="px-2 py-0.5 rounded text-[10px] font-bold font-sans"
-                    [ngClass]="node.threatLevel === 'Critical' ? 'bg-red-500 text-white' : (node.threatLevel === 'High' ? 'bg-orange-500 text-white' : 'bg-slate-800 text-white')">
-                    {{ node.threatLevel }}
-                  </span>
-                </div>
-              </div>
-
-              <!-- Executable command line -->
-              <div class="mt-2 font-mono text-[11px] text-sky-200/90 bg-black/50 p-2 rounded border border-slate-800/80 break-all select-all">
-                {{ node.commandLine }}
-              </div>
-            </div>
-
-            <!-- Recursive Children -->
-            <div *ngIf="node.children && node.children.length > 0" class="mt-1">
-              <ng-container *ngFor="let child of node.children">
-                <ng-container *ngTemplateOutlet="processNodeTpl; context: { node: child, depth: depth + 1 }"></ng-container>
-              </ng-container>
-            </div>
-          </div>
-        </ng-template>
-      </div>
-
-      <!-- ==================== TAB D: EVENT CORRELATION ==================== -->
-      <div *ngIf="activeTab === 'correlation'" class="space-y-6">
-        <div class="p-6 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <h3 class="text-sm font-semibold text-slate-100 mb-2 flex items-center gap-2">
-            <app-icon name="layers" [size]="16" classNames="text-sky-400"></app-icon>
-            Multi-Stage Event Correlation Graph
-          </h3>
-          <p class="text-xs text-slate-400 mb-4">
-            How the ARGUS Correlation Engine clustered isolated Sysmon telemetry into an actionable attack chain.
-          </p>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div class="p-3.5 rounded-xl bg-[#070b14] border border-slate-800">
-              <span class="text-slate-400 text-[11px]">Primary Correlation Pivot</span>
-              <div class="text-sm font-mono font-bold text-sky-400 mt-1">Host WIN-CLIENT-001 &bull; Logon 0x3E7</div>
-              <p class="text-[10px] text-slate-400 mt-1">All events occurred within the same authenticated Windows session context.</p>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-[#070b14] border border-slate-800">
-              <span class="text-slate-400 text-[11px]">Temporal Proximity Window</span>
-              <div class="text-sm font-mono font-bold text-emerald-400 mt-1">&Delta;t = 22 seconds</div>
-              <p class="text-[10px] text-slate-400 mt-1">Threshold limit: 300s. Events occurred in rapid automated succession.</p>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-[#070b14] border border-slate-800">
-              <span class="text-slate-400 text-[11px]">Process Lineage Verification</span>
-              <div class="text-sm font-mono font-bold text-amber-400 mt-1">4 Spawning Hops Verified</div>
-              <p class="text-[10px] text-slate-400 mt-1">Direct parent-child link between Word, PowerShell, Cmd, and update_agent.</p>
-            </div>
-          </div>
-
-          <!-- Correlated Raw Events Table -->
-          <div class="rounded-xl border border-slate-800 overflow-hidden">
-            <table class="w-full text-left text-xs font-mono">
-              <thead class="bg-[#080d17] border-b border-slate-800 text-slate-400 text-[11px]">
+        <div class="argus-table-wrap">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
                 <tr>
-                  <th class="py-2.5 px-3">Step</th>
-                  <th class="py-2.5 px-3">Timestamp</th>
-                  <th class="py-2.5 px-3">Category</th>
-                  <th class="py-2.5 px-3">Process &amp; Command</th>
-                  <th class="py-2.5 px-3">Rule Matched</th>
+                  <th class="argus-th">Step</th>
+                  <th class="argus-th">Timestamp</th>
+                  <th class="argus-th">Category</th>
+                  <th class="argus-th">Process &amp; Command</th>
+                  <th class="argus-th">Sigma Rule Matched</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-800/60">
-                <tr *ngFor="let evt of getCorrelatedEvents(); let i = index" class="hover:bg-slate-800/30">
-                  <td class="py-2.5 px-3 font-bold text-sky-400">#{{ i + 1 }}</td>
-                  <td class="py-2.5 px-3 text-slate-400">{{ evt.timestamp }}</td>
-                  <td class="py-2.5 px-3 font-sans text-slate-300">{{ evt.category }}</td>
-                  <td class="py-2.5 px-3 text-slate-200 truncate max-w-sm">{{ evt.commandLine }}</td>
-                  <td class="py-2.5 px-3 text-amber-400 font-sans font-semibold">{{ evt.associatedRuleName || 'Baseline hook' }}</td>
+              <tbody>
+                <tr *ngFor="let evt of getCorrelatedEvents(); let i = index" class="argus-tr">
+                  <td class="argus-td font-mono text-xs font-semibold text-accent-text">#{{ i + 1 }}</td>
+                  <td class="argus-td font-mono text-[11px] text-ink-secondary whitespace-nowrap">{{ evt.timestamp }}</td>
+                  <td class="argus-td text-xs text-ink-primary whitespace-nowrap">{{ evt.category }}</td>
+                  <td class="argus-td font-mono text-[11.5px] text-ink-primary max-w-md truncate">{{ evt.commandLine }}</td>
+                  <td class="argus-td text-xs font-medium text-accent-text">{{ evt.associatedRuleName || 'Baseline hook' }}</td>
+                </tr>
+                <tr *ngIf="getCorrelatedEvents().length === 0">
+                  <td colspan="5">
+                    <app-empty-state icon="layers" title="No individual events attached to this incident"></app-empty-state>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -368,115 +386,73 @@ import {
         </div>
       </div>
 
-      <!-- ==================== TAB E: MITRE ATT&CK MAPPING ==================== -->
-      <div *ngIf="activeTab === 'mitre'" class="space-y-6">
-        <div class="p-6 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <h3 class="text-sm font-semibold text-slate-100 mb-2 flex items-center gap-2">
-            <app-icon name="shield" [size]="16" classNames="text-sky-400"></app-icon>
-            MITRE ATT&amp;CK Enterprise Technique Matrix
-          </h3>
-          <p class="text-xs text-slate-400 mb-4">Adversary tactics and techniques identified across this incident's correlated events.</p>
+      <!-- ==================== TAB 5: ANALYST NOTES ==================== -->
+      <div *ngIf="activeTab === 'notes'" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 argus-panel p-4 space-y-3 h-fit">
+          <h2 class="text-sm font-semibold text-ink-primary">Append Investigation Note</h2>
+          <textarea
+            [(ngModel)]="newNoteContent"
+            rows="4"
+            placeholder="Record forensic findings, containment actions, firewall updates, or conclusions..."
+            class="argus-input w-full p-2.5 text-xs"></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-ink-secondary">Author: <strong class="text-ink-primary">Aarya</strong></span>
+            <button
+              type="button"
+              [disabled]="!newNoteContent.trim()"
+              (click)="addNote()"
+              class="px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium disabled:opacity-40 transition-colors">
+              Save Note
+            </button>
+          </div>
+        </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div 
-              *ngFor="let t of incident.mitreTechniques" 
-              class="p-4 rounded-xl bg-[#070b14] border border-slate-800 hover:border-sky-500/40 transition-colors">
-              <div class="flex items-center justify-between text-xs mb-2">
-                <span class="font-mono font-bold text-sky-400 text-sm">{{ t.id }}</span>
-                <span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-800/60">
-                  {{ t.tactic }}
-                </span>
-              </div>
-              <h4 class="text-xs font-semibold text-slate-100 mb-1">{{ t.name }}</h4>
-              <p class="text-[11px] text-slate-400">Validated through Sysmon process creation and command line analysis.</p>
+        <div class="lg:col-span-7 space-y-3">
+          <div *ngFor="let n of incident.notes" class="argus-panel p-4 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-ink-primary">{{ n.author }}</span>
+              <span class="font-mono text-[11px] text-ink-secondary">{{ n.timestamp }}</span>
             </div>
+            <p class="text-xs text-ink-secondary leading-relaxed">{{ n.content }}</p>
+          </div>
+
+          <div *ngIf="incident.notes.length === 0" class="argus-panel p-6">
+            <app-empty-state icon="file-text" title="No analyst notes recorded yet"></app-empty-state>
           </div>
         </div>
       </div>
 
-      <!-- ==================== TAB F: INVESTIGATION NOTES ==================== -->
-      <div *ngIf="activeTab === 'notes'" class="space-y-6">
-        <div class="p-6 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm space-y-4">
-          <h3 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-            <app-icon name="file-text" [size]="16" classNames="text-sky-400"></app-icon>
-            Forensic Investigator Findings &amp; Analyst Log
-          </h3>
-
-          <!-- Add Note Form -->
-          <div class="p-4 rounded-xl bg-[#070b14] border border-slate-800 space-y-3">
-            <label class="block text-xs font-semibold text-slate-300">Append Finding or Action Item</label>
-            <textarea 
-              [(ngModel)]="newNoteContent" 
-              rows="3"
-              placeholder="Record forensic observation, containment action, firewall rule update, or conclusions..."
-              class="w-full p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500 placeholder-slate-400"></textarea>
-            
-            <div class="flex justify-between items-center">
-              <span class="text-[11px] text-slate-400">Logged as: <strong class="text-slate-300">Aarya (Lead Forensic Investigator)</strong></span>
-              <button 
-                [disabled]="!newNoteContent.trim()"
-                (click)="addNote()"
-                class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold disabled:opacity-40 transition-colors">
-                Save Note to Case
-              </button>
-            </div>
-          </div>
-
-          <!-- Existing Notes List -->
-          <div class="space-y-3">
-            <div 
-              *ngFor="let n of incident.notes" 
-              class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs">
-              <div class="flex items-center justify-between mb-1.5">
-                <span class="font-semibold text-sky-400">{{ n.author }}</span>
-                <span class="font-mono text-[11px] text-slate-400">{{ n.timestamp }}</span>
-              </div>
-              <p class="text-slate-300 leading-relaxed">{{ n.content }}</p>
-            </div>
-          </div>
+      <!-- ==================== TAB 6: FORENSIC EVIDENCE ==================== -->
+      <div *ngIf="activeTab === 'evidence'" class="space-y-3">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-ink-secondary">
+            Simulated demonstration forensic artifacts associated with {{ incident.incidentNumber }}.
+          </p>
+          <a routerLink="/evidence" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+            <span>Open Evidence Vault</span>
+            <app-icon name="chevron-right" [size]="13"></app-icon>
+          </a>
         </div>
-      </div>
 
-      <!-- ==================== TAB G: FORENSIC EVIDENCE ==================== -->
-      <div *ngIf="activeTab === 'evidence'" class="space-y-6">
-        <div class="p-6 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h3 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <app-icon name="database" [size]="16" classNames="text-emerald-400"></app-icon>
-                Seized Forensic Evidence &amp; Artifact Hashes
-              </h3>
-              <p class="text-xs text-slate-400 mt-0.5">Cryptographically hashed binary and log artifacts tied to this incident.</p>
+        <div *ngFor="let ev of getAssociatedEvidence()" class="argus-panel p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-semibold text-accent-text">{{ ev.evidenceId }}</span>
+              <span class="text-xs font-semibold text-ink-primary">{{ ev.fileName }}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10.5px] bg-surface-secondary border border-line text-ink-secondary">
+                {{ ev.evidenceType }}
+              </span>
             </div>
-            <a routerLink="/evidence" class="text-xs text-sky-400 hover:underline">Full Evidence Vault &rarr;</a>
+            <app-status-badge [status]="ev.integrityStatus"></app-status-badge>
           </div>
 
-          <div class="space-y-3">
-            <div 
-              *ngFor="let ev of getAssociatedEvidence()" 
-              class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs font-sans">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
-                <div class="flex items-center gap-2">
-                  <span class="font-mono font-bold text-sky-400">{{ ev.evidenceId }}</span>
-                  <span class="font-bold text-slate-100">{{ ev.fileName }}</span>
-                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">{{ ev.evidenceType }}</span>
-                </div>
-                <span class="text-[10px] font-semibold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/40">
-                  {{ ev.integrityStatus }}
-                </span>
-              </div>
+          <div class="font-mono text-[11px] text-ink-secondary">{{ ev.filePath }} &middot; {{ ev.fileSize }}</div>
+          <app-code-viewer [code]="ev.sha512Hash" language="hash" title="SHA-512 Digest (Demonstration Value)"></app-code-viewer>
+          <p class="text-xs text-ink-secondary">{{ ev.artifactNotes }}</p>
+        </div>
 
-              <div class="font-mono text-[11px] text-slate-400 mb-1">Path: {{ ev.filePath }}</div>
-              <div class="font-mono text-[11px] text-sky-300 break-all bg-black/40 p-1.5 rounded border border-slate-900 select-all">
-                SHA-256: {{ ev.sha256Hash }}
-              </div>
-              <p class="text-slate-300 mt-2 text-[11px]">{{ ev.artifactNotes }}</p>
-            </div>
-
-            <div *ngIf="getAssociatedEvidence().length === 0" class="p-8 text-center text-slate-400 text-xs">
-              No evidence artifacts currently attached to this case.
-            </div>
-          </div>
+        <div *ngIf="getAssociatedEvidence().length === 0" class="argus-panel p-6">
+          <app-empty-state icon="database" title="No evidence artifacts linked to this incident"></app-empty-state>
         </div>
       </div>
     </div>
@@ -487,22 +463,15 @@ export class InvestigationWorkspaceComponent implements OnInit {
   state = inject(SecurityStateService);
 
   incident: SecurityIncident | undefined;
-  activeTab: string = 'timeline';
+  activeTab = 'timeline';
   newNoteContent = '';
   selectedTimelineEvent: TimelineEvent | null = null;
+  selectedProcessNode: ProcessNode | null = null;
 
   timelineEvents: TimelineEvent[] = [];
   processTree: ProcessNode | null = null;
 
-  tabs = [
-    { id: 'timeline', label: 'Attack Timeline', icon: 'clock' },
-    { id: 'processTree', label: 'Process Lineage Tree', icon: 'git-branch' },
-    { id: 'overview', label: 'Incident Overview', icon: 'file-text' },
-    { id: 'correlation', label: 'Event Correlation', icon: 'layers' },
-    { id: 'mitre', label: 'MITRE ATT&CK', icon: 'shield' },
-    { id: 'notes', label: 'Analyst Findings', icon: 'file-text' },
-    { id: 'evidence', label: 'Forensic Evidence', icon: 'database' }
-  ];
+  tabs: ArgusTabItem[] = [];
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {
@@ -516,7 +485,22 @@ export class InvestigationWorkspaceComponent implements OnInit {
     if (this.incident) {
       this.timelineEvents = this.state.getTimelineForIncident(this.incident.id);
       this.processTree = this.state.getProcessTreeForIncident(this.incident.id);
+      this.selectedTimelineEvent = this.timelineEvents[0] || null;
+      this.selectedProcessNode = this.processTree;
+      this.refreshTabs();
     }
+  }
+
+  private refreshTabs(): void {
+    if (!this.incident) return;
+    this.tabs = [
+      { id: 'timeline', label: 'Attack Timeline', icon: 'clock', count: this.timelineEvents.length },
+      { id: 'processTree', label: 'Process Lineage Tree', icon: 'git-branch' },
+      { id: 'overview', label: 'Incident Overview', icon: 'file-text' },
+      { id: 'correlation', label: 'Correlated Events', icon: 'layers', count: this.incident.correlatedEventIds.length },
+      { id: 'notes', label: 'Analyst Notes', icon: 'file-text', count: this.incident.notes.length },
+      { id: 'evidence', label: 'Forensic Evidence', icon: 'database', count: this.getAssociatedEvidence().length }
+    ];
   }
 
   getAssociatedEvidence(): ForensicEvidence[] {
@@ -537,16 +521,14 @@ export class InvestigationWorkspaceComponent implements OnInit {
   changeStatus(newStatus: IncidentStatus): void {
     if (!this.incident) return;
     this.state.updateIncidentStatus(this.incident.id, newStatus);
-    this.incident.status = newStatus;
+    this.incident = this.state.getIncidentById(this.incident.id);
   }
 
   addNote(): void {
     if (!this.incident || !this.newNoteContent.trim()) return;
     this.state.addIncidentNote(this.incident.id, 'Aarya (Lead Forensic Investigator)', this.newNoteContent.trim());
     this.newNoteContent = '';
-    // Reload incident to refresh notes
     this.incident = this.state.getIncidentById(this.incident.id);
+    this.refreshTabs();
   }
 }
-
-

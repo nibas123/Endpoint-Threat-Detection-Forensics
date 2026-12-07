@@ -8,37 +8,29 @@ import { IconComponent } from '../icon/icon.component';
   standalone: true,
   imports: [CommonModule, IconComponent],
   template: `
-    <div class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none">
-      <div 
-        *ngFor="let toast of state.toasts()" 
-        class="pointer-events-auto flex items-start gap-3 p-3.5 rounded-lg border shadow-xl backdrop-blur-md transition-all duration-300 animate-slide-in"
-        [ngClass]="{
-          'bg-slate-900/95 border-red-500/40 text-red-200': toast.type === 'error',
-          'bg-slate-900/95 border-amber-500/40 text-amber-200': toast.type === 'warning',
-          'bg-slate-900/95 border-emerald-500/40 text-emerald-200': toast.type === 'success',
-          'bg-slate-900/95 border-sky-500/40 text-sky-200': toast.type === 'info'
-        }">
-        
-        <div class="mt-0.5 shrink-0">
-          <app-icon 
-            [name]="toast.type === 'error' ? 'alert-triangle' : (toast.type === 'warning' ? 'alert-circle' : (toast.type === 'success' ? 'shield-check' : 'activity'))" 
-            [size]="18"
-            [classNames]="toast.type === 'error' ? 'text-red-400' : (toast.type === 'warning' ? 'text-amber-400' : (toast.type === 'success' ? 'text-emerald-400' : 'text-sky-400'))">
-          </app-icon>
-        </div>
+    <div class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm pointer-events-none">
+      <div
+        *ngFor="let toast of state.toasts()"
+        class="pointer-events-auto argus-popover flex items-start gap-2.5 p-3 animate-argus-slide-up">
+        <span
+          class="mt-1 w-2 h-2 rounded-full shrink-0"
+          [style.backgroundColor]="dotColor(toast.type)">
+        </span>
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="text-xs font-semibold text-slate-100 tracking-wide">{{ toast.title }}</h4>
-            <span class="text-[10px] text-slate-400 tabular-nums">{{ toast.timestamp }}</span>
+            <h4 class="text-xs font-semibold text-ink-primary truncate">{{ toast.title }}</h4>
+            <span class="text-[10px] font-mono text-ink-muted tabular-nums shrink-0">{{ toast.timestamp }}</span>
           </div>
-          <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">{{ toast.message }}</p>
+          <p class="text-xs text-ink-secondary mt-0.5 leading-snug">{{ toast.message }}</p>
         </div>
 
-        <button 
+        <button
+          type="button"
           (click)="state.dismissToast(toast.id)"
-          class="shrink-0 p-1 text-slate-400 hover:text-slate-200 rounded transition-colors">
-          <app-icon name="x" [size]="14"></app-icon>
+          aria-label="Dismiss notification"
+          class="shrink-0 p-1 text-ink-muted hover:text-ink-primary hover:bg-surface-hover rounded transition-colors">
+          <app-icon name="x" [size]="13"></app-icon>
         </button>
       </div>
     </div>
@@ -46,4 +38,17 @@ import { IconComponent } from '../icon/icon.component';
 })
 export class ToastContainerComponent {
   state = inject(SecurityStateService);
+
+  dotColor(type: string): string {
+    switch (type) {
+      case 'error':
+        return 'var(--sev-critical-dot)';
+      case 'warning':
+        return 'var(--sev-medium-dot)';
+      case 'success':
+        return 'var(--sev-healthy-dot)';
+      default:
+        return 'var(--accent)';
+    }
+  }
 }

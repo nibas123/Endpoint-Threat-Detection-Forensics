@@ -164,11 +164,11 @@ export class SecurityStateService {
   verifyEvidenceIntegrity(evidenceId: string): void {
     this.evidence.update(list => list.map(e => {
       if (e.id === evidenceId || e.evidenceId === evidenceId) {
-        return { ...e, integrityStatus: 'Verified (SHA-256 Match)' };
+        return { ...e, integrityStatus: 'Verified (SHA-512 Match)' };
       }
       return e;
     }));
-    this.showToast('Cryptographic Verification', `SHA-256 integrity re-calculated and verified.`, 'success');
+    this.showToast('Cryptographic Verification', `SHA-512 integrity re-calculated and verified.`, 'success');
   }
 
   // ==================== TIMELINE & PROCESS TREE ====================
@@ -383,15 +383,15 @@ export class SecurityStateService {
         fileName: step.evidenceMeta.fileName,
         filePath: step.evidenceMeta.filePath,
         collectionTimestamp: nowTime,
-        sha256Hash: this.generateDemoHash(step.evidenceMeta.fileName),
-        integrityStatus: 'Verified (SHA-256 Match)',
+        sha512Hash: this.generateDemoHash(step.evidenceMeta.fileName),
+        integrityStatus: 'Verified (SHA-512 Match)',
         collectionSource: 'ARGUS Simulation Forensic Engine',
         fileSize: step.evidenceMeta.fileSize,
         isSimulatedDemoValue: true,
         artifactNotes: `Forensic artifact captured during simulated attack sequence: ${step.title}. Demonstration hash value calculated.`
       };
       this.evidence.update(list => [generatedEvidence, ...list]);
-      this.showToast('Evidence Collected', `Forensic artifact ${generatedEvidence.fileName} catalogued with SHA-256.`, 'info');
+      this.showToast('Evidence Collected', `Forensic artifact ${generatedEvidence.fileName} catalogued with SHA-512.`, 'info');
     }
 
     // 6. Correlate Events and Form Simulated Incident when threshold reached
@@ -547,10 +547,10 @@ export class SecurityStateService {
   }
 
   private generateDemoHash(seed: string): string {
-    // Generates realistic-looking 64-char SHA-256 demonstration hash
+    // Generates realistic-looking 128-char SHA-512 demonstration hash
     let hash = '';
     const chars = '0123456789abcdef';
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 128; i++) {
       const idx = (seed.charCodeAt(i % seed.length) + (i * 7) + 13) % 16;
       hash += chars[idx];
     }

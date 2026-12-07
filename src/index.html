@@ -1,14 +1,55 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>ARGUS | Endpoint Security &amp; Forensics</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Unified Rule-Based Framework for Endpoint Threat Detection, Event Correlation, and Forensic Timeline Reconstruction">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <link rel="icon" type="image/x-icon" href="favicon.ico?v=2.0.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var APP_VERSION = '2.0.0';
+      window.__ARGUS_APP_VERSION__ = APP_VERSION;
+      try {
+        var prevVersion = localStorage.getItem('argus_app_version');
+        if (prevVersion !== APP_VERSION) {
+          localStorage.setItem('argus_app_version', APP_VERSION);
+          if ('caches' in window) {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (k) { caches.delete(k); });
+            });
+          }
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (r) { r.unregister(); });
+            });
+          }
+        }
+      } catch (e) {}
+
+      try {
+        var pref = localStorage.getItem('argus_theme_preference') || 'system';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = pref === 'system' ? (prefersDark ? 'dark' : 'light') : (pref === 'light' ? 'light' : 'dark');
+        var root = document.documentElement;
+        root.classList.remove('light', 'dark');
+        root.classList.add(resolved);
+        root.style.colorScheme = resolved;
+        root.setAttribute('data-theme', resolved);
+      } catch (e) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
 </head>
-<body class="bg-background text-slate-100 min-h-screen">
+<body class="min-h-screen antialiased">
   <app-root></app-root>
 </body>
 </html>

@@ -1,194 +1,207 @@
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs/operators';
 import { SecurityStateService } from '../../services/security-state.service';
 import { AuthService } from '../../services/auth.service';
+import { UiLayoutService } from '../../services/ui-layout.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { ModalComponent } from '../../../shared/components/ui/modal.component';
+import { ThemeSwitcherComponent } from '../../../shared/components/ui/theme-switcher.component';
+import { environment } from '../../../../environments/environment';
+
+interface NavItem {
+  label: string;
+  route: string | any[];
+  icon: string;
+  exact?: boolean;
+  badge?: () => string | number | null;
+  badgeTone?: 'neutral' | 'critical' | 'accent';
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
 
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [CommonModule, RouterModule, IconComponent],
+  imports: [CommonModule, RouterModule, IconComponent, ModalComponent, ThemeSwitcherComponent],
   template: `
-    <aside class="w-64 h-screen bg-[#070b14] border-r border-[#1a2538] flex flex-col justify-between select-none z-30 shrink-0">
-      <!-- Brand & Header -->
-      <div>
-        <div class="px-5 py-5 border-b border-[#1a2538] flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 shadow-sm shadow-sky-500/20">
-              <app-icon name="shield-check" [size]="20" [strokeWidth]="2"></app-icon>
+    <!-- Mobile Backdrop -->
+    <div
+      *ngIf="ui.mobileSidebarOpen()"
+      (click)="ui.closeMobileSidebar()"
+      class="fixed inset-0 z-40 lg:hidden animate-argus-fade"
+      style="background-color: var(--bg-overlay);">
+    </div>
+
+    <!-- Sidebar Rail -->
+    <aside
+      class="fixed lg:static inset-y-0 left-0 z-50 h-screen bg-sidebar border-r border-line flex-col justify-between select-none shrink-0 transition-[width,transform] duration-200 ease-out"
+      [ngClass]="[
+        ui.sidebarCollapsed() ? 'lg:w-[58px]' : 'lg:w-[232px]',
+        ui.mobileSidebarOpen() ? 'flex translate-x-0 w-[232px]' : 'hidden lg:flex -translate-x-full lg:translate-x-0'
+      ]">
+
+      <!-- Top: Brand Header + Navigation -->
+      <div class="flex flex-col min-h-0 flex-1">
+        <!-- Brand Header -->
+        <div
+          class="h-12 px-3 border-b border-line flex items-center shrink-0"
+          [ngClass]="ui.sidebarCollapsed() ? 'lg:justify-center justify-between' : 'justify-between'">
+          <a
+            routerLink="/"
+            (click)="ui.closeMobileSidebar()"
+            class="flex items-center gap-2.5 min-w-0 group">
+            <div class="w-7 h-7 rounded-md bg-accent-soft border border-accent-border flex items-center justify-center text-accent shrink-0">
+              <app-icon name="shield-check" [size]="15" [strokeWidth]="2"></app-icon>
             </div>
-            <div>
-              <div class="flex items-center gap-1.5">
-                <span class="text-base font-bold tracking-wider text-slate-100 font-mono">ARGUS</span>
-                <span class="text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">EDR</span>
+            <div
+              class="min-w-0 transition-opacity duration-150"
+              [class.lg:hidden]="ui.sidebarCollapsed()">
+              <div class="text-[13px] font-semibold tracking-tight text-ink-primary leading-none">ARGUS</div>
+              <div class="text-[10px] text-ink-secondary truncate mt-0.5 leading-none">Endpoint Security &amp; Forensics</div>
+            </div>
+          </a>
+
+          <!-- Collapse Toggle (Desktop) -->
+          <button
+            *ngIf="!ui.sidebarCollapsed()"
+            type="button"
+            (click)="ui.toggleSidebar()"
+            title="Collapse sidebar"
+            class="hidden lg:inline-flex p-1 rounded text-ink-muted hover:text-ink-primary hover:bg-surface-hover transition-colors">
+            <app-icon name="panel-left-close" [size]="15"></app-icon>
+          </button>
+
+          <!-- Close Button (Mobile) -->
+          <button
+            type="button"
+            (click)="ui.closeMobileSidebar()"
+            aria-label="Close navigation menu"
+            class="lg:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded text-ink-muted hover:text-ink-primary hover:bg-surface-hover">
+            <app-icon name="x" [size]="15"></app-icon>
+          </button>
+        </div>
+
+        <!-- Expand Button Row when Collapsed -->
+        <div *ngIf="ui.sidebarCollapsed()" class="hidden lg:flex justify-center py-2 border-b border-line-subtle">
+          <button
+            type="button"
+            (click)="ui.toggleSidebar()"
+            title="Expand sidebar"
+            class="p-1.5 rounded text-ink-muted hover:text-ink-primary hover:bg-surface-hover transition-colors">
+            <app-icon name="panel-left-open" [size]="15"></app-icon>
+          </button>
+        </div>
+
+        <!-- Navigation Groups -->
+        <nav class="flex-1 overflow-y-auto px-2 py-3 space-y-4" aria-label="Primary navigation">
+          <div *ngFor="let group of navGroups" class="space-y-0.5">
+            <!-- Group Header -->
+            <div
+              class="px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-ink-muted uppercase"
+              [class.lg:hidden]="ui.sidebarCollapsed()">
+              {{ group.title }}
+            </div>
+            <div
+              *ngIf="ui.sidebarCollapsed()"
+              class="hidden lg:block h-px bg-line-subtle mx-2 my-1.5">
+            </div>
+
+            <!-- Nav Links -->
+            <a
+              *ngFor="let item of group.items"
+              [routerLink]="item.route"
+              routerLinkActive="argus-nav-active"
+              [routerLinkActiveOptions]="{ exact: !!item.exact }"
+              (click)="ui.closeMobileSidebar()"
+              [title]="ui.sidebarCollapsed() ? item.label : ''"
+              class="argus-nav-item relative group flex items-center justify-between px-2.5 py-2 sm:py-1.5 rounded-md text-[12.5px] font-medium text-ink-secondary hover:text-ink-primary hover:bg-surface-hover transition-colors duration-150"
+              [ngClass]="ui.sidebarCollapsed() ? 'lg:justify-center lg:px-0' : ''">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <app-icon
+                  [name]="item.icon"
+                  [size]="15"
+                  classNames="shrink-0 nav-icon transition-colors">
+                </app-icon>
+                <span class="truncate" [class.lg:hidden]="ui.sidebarCollapsed()">{{ item.label }}</span>
               </div>
-              <p class="text-[10px] text-slate-400 font-medium tracking-tight">Endpoint Security &amp; Forensics</p>
-            </div>
+
+              <!-- Live Counter Badge -->
+              <ng-container *ngIf="item.badge && item.badge() !== null">
+                <span
+                  [class.lg:hidden]="ui.sidebarCollapsed()"
+                  class="ml-2 px-1.5 py-0.2 rounded text-[10.5px] font-mono tabular-nums shrink-0"
+                  [ngStyle]="getBadgeStyle(item.badgeTone || 'neutral')">
+                  {{ item.badge() }}
+                </span>
+              </ng-container>
+
+              <!-- Collapsed Floating Tooltip -->
+              <div
+                *ngIf="ui.sidebarCollapsed()"
+                class="hidden lg:group-hover:flex items-center gap-2 fixed left-[64px] z-50 px-2.5 py-1 rounded bg-surface border border-line text-xs font-medium text-ink-primary whitespace-nowrap pointer-events-none"
+                style="box-shadow: var(--shadow-popover);">
+                <span>{{ item.label }}</span>
+                <span *ngIf="item.badge && item.badge() !== null" class="font-mono text-[10px] text-ink-secondary">
+                  ({{ item.badge() }})
+                </span>
+              </div>
+            </a>
           </div>
-        </div>
-
-        <!-- Section Label -->
-        <div class="px-5 pt-4 pb-1">
-          <span class="text-[10px] font-semibold tracking-wider text-slate-300 uppercase">Core Operations</span>
-        </div>
-
-        <!-- Navigation Menu -->
-        <nav class="px-3 space-y-1">
-          <!-- 1. Overview -->
-          <a 
-            routerLink="/" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            [routerLinkActiveOptions]="{exact: true}"
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="layout-grid" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Overview</span>
-            </div>
-          </a>
-
-          <!-- 2. Endpoints -->
-          <a 
-            routerLink="/endpoints" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="monitor" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Endpoints</span>
-            </div>
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60">
-              {{ state.onlineEndpoints() }}/{{ state.totalEndpoints() }}
-            </span>
-          </a>
-
-          <!-- 3. Security Events -->
-          <a 
-            routerLink="/events" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="terminal" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Security Events</span>
-            </div>
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60">
-              {{ state.events().length }}
-            </span>
-          </a>
-
-          <!-- 4. Detection Rules -->
-          <a 
-            routerLink="/rules" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="file-code" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Detection Rules</span>
-            </div>
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40">
-              {{ state.activeRulesCount() }}
-            </span>
-          </a>
-
-          <!-- Section Label -->
-          <div class="px-2 pt-3 pb-1">
-            <span class="text-[10px] font-semibold tracking-wider text-slate-300 uppercase">Analysis &amp; Forensics</span>
-          </div>
-
-          <!-- 5. Incidents -->
-          <a 
-            routerLink="/incidents" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="alert-triangle" [size]="16" classNames="text-amber-400 group-hover:text-amber-300 transition-colors"></app-icon>
-              <span>Incidents</span>
-            </div>
-            <span 
-              *ngIf="state.criticalIncidentsCount() > 0" 
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 animate-pulse">
-              {{ state.criticalIncidentsCount() }} Active
-            </span>
-          </a>
-
-          <!-- 6. Investigations -->
-          <a 
-            [routerLink]="['/investigations', 'inc-001']" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="git-branch" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Investigations</span>
-            </div>
-            <span class="text-[10px] font-mono text-slate-400">INC-001</span>
-          </a>
-
-          <!-- 7. Forensic Evidence -->
-          <a 
-            routerLink="/evidence" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="database" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Forensic Evidence</span>
-            </div>
-            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60">
-              {{ state.evidence().length }}
-            </span>
-          </a>
-
-          <!-- 8. Reports -->
-          <a 
-            routerLink="/reports" 
-            routerLinkActive="bg-sky-500/15 text-sky-300 border-sky-500/40" 
-            class="flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium text-slate-300 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent transition-all group">
-            <div class="flex items-center gap-3">
-              <app-icon name="bar-chart-2" [size]="16" classNames="text-slate-400 group-hover:text-slate-200 transition-colors"></app-icon>
-              <span>Reports</span>
-            </div>
-          </a>
         </nav>
       </div>
 
-      <!-- Bottom Panel: Status, Settings & User Profile -->
-      <div class="p-3 border-t border-[#1a2538] space-y-3 bg-[#05080f]/60">
-        <!-- System Engine Status Indicator -->
-        <div class="px-2.5 py-2 rounded bg-[#0e1626] border border-[#1e2d47] text-[11px]">
-          <div class="flex items-center justify-between">
-            <span class="text-slate-400 font-medium">Sysmon &amp; Sigma</span>
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span class="text-[10px] font-mono text-emerald-400 font-semibold">ACTIVE</span>
-            </div>
+      <!-- Bottom: Monitoring Summary + Profile + Settings -->
+      <div class="p-2.5 border-t border-line space-y-2 shrink-0">
+        <!-- Sensor Engine Status (hidden when collapsed) -->
+        <div
+          [class.lg:hidden]="ui.sidebarCollapsed()"
+          class="px-2.5 py-2 rounded-md bg-surface-secondary border border-line-subtle flex items-center justify-between text-[11px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: var(--sev-healthy-dot);"></span>
+            <span class="text-ink-secondary truncate">Sysmon Sensor</span>
           </div>
-          <div class="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-            <span>Correlation Engine</span>
-            <span class="font-mono text-sky-400">v2.4.1</span>
-          </div>
+          <span class="font-mono text-[10.5px] text-ink-primary tabular-nums">v15.11</span>
         </div>
 
-        <!-- User Profile & Quick Settings -->
-        <div class="flex items-center justify-between px-1">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400 font-semibold text-xs shrink-0 font-mono">
+        <!-- User Profile & Settings Row -->
+        <div
+          class="flex items-center gap-1.5"
+          [ngClass]="ui.sidebarCollapsed() ? 'lg:flex-col lg:justify-center justify-between' : 'justify-between'">
+          <div class="flex items-center gap-2 min-w-0 px-1 py-0.5">
+            <div class="w-7 h-7 rounded-full bg-accent-soft border border-accent-border flex items-center justify-center text-accent-text font-semibold text-[11px] font-mono shrink-0">
               {{ auth.currentUser()?.avatarInitials || 'AS' }}
             </div>
-            <div class="min-w-0">
-              <div class="text-xs font-medium text-slate-200 truncate">{{ auth.currentUser()?.displayName || 'Aarya' }}</div>
-              <div class="text-[10px] text-slate-400 truncate">{{ auth.currentUser()?.role || 'Lead Forensic Analyst' }}</div>
+            <div class="min-w-0" [class.lg:hidden]="ui.sidebarCollapsed()">
+              <div class="text-xs font-medium text-ink-primary truncate leading-tight">
+                {{ auth.currentUser()?.displayName || 'Aarya' }}
+              </div>
+              <div class="text-[10.5px] text-ink-secondary truncate leading-tight" [title]="auth.currentUser()?.role || 'Lead Forensic Investigator'">
+                {{ compactRole(auth.currentUser()?.role) }}
+              </div>
             </div>
           </div>
 
-          <div class="flex items-center gap-0.5">
-            <button 
-              (click)="toggleSettingsModal()"
-              title="System Configuration"
-              class="p-1.5 text-slate-400 hover:text-slate-200 hover:bg-slate-800/80 rounded transition-colors">
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              (click)="ui.openSettings()"
+              title="Console Settings"
+              aria-label="Console Settings"
+              class="p-1.5 rounded text-ink-secondary hover:text-ink-primary hover:bg-surface-hover transition-colors">
               <app-icon name="settings" [size]="14"></app-icon>
             </button>
-            <button 
+            <button
+              type="button"
               (click)="onLogout()"
-              title="Sign Out / Lock Terminal"
-              class="p-1.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors">
+              title="Sign Out"
+              aria-label="Sign Out"
+              class="p-1.5 rounded text-ink-secondary hover:text-[color:var(--sev-critical-text)] hover:bg-surface-hover transition-colors">
               <app-icon name="log-out" [size]="14"></app-icon>
             </button>
           </div>
@@ -197,83 +210,199 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     </aside>
 
     <!-- Settings Modal -->
-    <div 
-      *ngIf="showSettingsModal" 
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-      <div class="bg-[#0e1626] border border-[#253755] rounded-xl max-w-md w-full shadow-2xl p-5 text-slate-200">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-          <div class="flex items-center gap-2">
-            <app-icon name="settings" [size]="18" classNames="text-sky-400"></app-icon>
-            <h3 class="text-sm font-semibold text-slate-100">ARGUS SOC Configuration</h3>
+    <app-modal
+      [open]="ui.settingsModalOpen()"
+      title="ARGUS Console Settings"
+      icon="settings"
+      size="md"
+      (close)="ui.closeSettings()">
+      <div class="space-y-4">
+        <!-- Theme Selection -->
+        <div class="flex items-center justify-between gap-4 pb-3 border-b border-line-subtle">
+          <div>
+            <div class="text-xs font-semibold text-ink-primary">Interface Appearance</div>
+            <div class="text-[11px] text-ink-secondary mt-0.5">Choose Light, Dark, or follow system preference.</div>
           </div>
-          <button (click)="toggleSettingsModal()" class="text-slate-400 hover:text-slate-100">
-            <app-icon name="x" [size]="16"></app-icon>
-          </button>
+          <app-theme-switcher></app-theme-switcher>
         </div>
 
-        <div class="mt-4 space-y-4 text-xs">
+        <!-- Telemetry Configuration -->
+        <div class="space-y-2.5">
           <div>
-            <label class="block text-slate-400 mb-1">Telemetry Ingestion Engine</label>
-            <div class="p-2.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono text-[11px]">
+            <label class="block text-[11px] font-medium text-ink-secondary mb-1">Telemetry Ingestion Engine</label>
+            <div class="px-2.5 py-2 rounded bg-surface-inset border border-line text-ink-primary font-mono text-[11px]">
               Microsoft-Windows-Sysmon/Operational (Schema 4.90)
             </div>
           </div>
 
           <div>
-            <label class="block text-slate-400 mb-1">Detection Logic Standard</label>
-            <div class="p-2.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono text-[11px]">
-              Sigma HQ Standard Specification 2.0 (MITRE ATT&amp;CK v14.1)
+            <label class="block text-[11px] font-medium text-ink-secondary mb-1">Detection Logic Standard</label>
+            <div class="px-2.5 py-2 rounded bg-surface-inset border border-line text-ink-primary font-mono text-[11px]">
+              Sigma HQ Specification 2.0 (MITRE ATT&amp;CK v14.1)
             </div>
           </div>
 
           <div>
-            <label class="block text-slate-400 mb-1">Evidence Cryptographic Verification</label>
-            <div class="p-2.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono text-[11px]">
-              SHA-256 (Strict Local Integrity Hash Standard)
+            <label class="block text-[11px] font-medium text-ink-secondary mb-1">Evidence Integrity Hashing</label>
+            <div class="px-2.5 py-2 rounded bg-surface-inset border border-line text-ink-primary font-mono text-[11px]">
+              SHA-512 (Simulated Frontend Verification)
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="text-slate-400">PostgreSQL Database (Supabase)</label>
-              <span class="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              <label class="text-[11px] font-medium text-ink-secondary">PostgreSQL Database (Supabase)</label>
+              <span
+                class="text-[10px] font-mono px-1.5 py-0.2 rounded border"
+                style="color: var(--sev-healthy-text); background-color: var(--sev-healthy-bg); border-color: var(--sev-healthy-border);">
                 CONFIGURED
               </span>
             </div>
-            <div class="p-2.5 rounded bg-slate-900 border border-slate-800 font-mono text-[10px] space-y-1">
-              <div class="text-slate-300 truncate"><span class="text-slate-400">Host:</span> db.xyezqajnjmnlfqjlylbk.supabase.co:5432</div>
-              <div class="text-slate-300"><span class="text-slate-400">Database:</span> postgres &bull; <span class="text-slate-400">User:</span> postgres</div>
-              <div class="text-sky-400 text-[9px]">Schema: supabase/schema.sql (RLS Protected)</div>
+            <div class="px-2.5 py-2 rounded bg-surface-inset border border-line font-mono text-[10.5px] space-y-0.5 text-ink-secondary">
+              <div class="truncate"><span class="text-ink-muted">Host:</span> db.xyezqajnjmnlfqjlylbk.supabase.co:5432</div>
+              <div><span class="text-ink-muted">Database:</span> postgres &bull; <span class="text-ink-muted">Schema:</span> supabase/schema.sql</div>
             </div>
-          </div>
-
-          <div class="pt-2 flex justify-between items-center text-[11px] text-slate-400">
-            <span>Environment Build</span>
-            <span class="font-mono text-slate-300">ARGUS-MTECH-2026.11</span>
           </div>
         </div>
 
-        <div class="mt-5 pt-3 border-t border-slate-800 flex justify-end">
-          <button 
-            (click)="toggleSettingsModal()"
-            class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs transition-colors">
-            Close Settings
+        <div class="pt-3 border-t border-line-subtle flex items-center justify-between">
+          <span class="text-[11px] font-mono text-ink-muted">Build {{ buildId }}</span>
+          <button
+            type="button"
+            (click)="ui.closeSettings()"
+            class="px-3.5 py-1.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors">
+            Done
           </button>
         </div>
       </div>
-    </div>
-  `
+    </app-modal>
+  `,
+  styles: [`
+    .argus-nav-active {
+      background-color: var(--bg-surface-secondary);
+      color: var(--text-primary);
+    }
+    .argus-nav-active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 5px;
+      bottom: 5px;
+      width: 2.5px;
+      border-radius: 2px;
+      background-color: var(--accent);
+    }
+    .argus-nav-active ::ng-deep .nav-icon {
+      color: var(--accent);
+    }
+  `]
 })
 export class SidebarComponent {
   state = inject(SecurityStateService);
   auth = inject(AuthService);
-  showSettingsModal = false;
+  ui = inject(UiLayoutService);
+  readonly buildId = environment.buildId;
+  private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
 
-  toggleSettingsModal(): void {
-    this.showSettingsModal = !this.showSettingsModal;
+  constructor() {
+    this.router.events
+      .pipe(
+        filter(e => e instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.ui.closeMobileSidebar());
+  }
+
+  compactRole(role?: string): string {
+    if (!role || role === 'Lead Forensic Investigator') return 'Lead Investigator';
+    return role;
+  }
+
+  navGroups: NavGroup[] = [
+    {
+      title: 'Monitor',
+      items: [
+        { label: 'Overview', route: '/', icon: 'layout-grid', exact: true },
+        {
+          label: 'Endpoints',
+          route: '/endpoints',
+          icon: 'monitor',
+          badge: () => `${this.state.onlineEndpoints()}/${this.state.totalEndpoints()}`,
+          badgeTone: 'neutral'
+        },
+        {
+          label: 'Security Events',
+          route: '/events',
+          icon: 'terminal',
+          badge: () => this.state.events().length,
+          badgeTone: 'neutral'
+        },
+        {
+          label: 'Detection Rules',
+          route: '/rules',
+          icon: 'file-code',
+          badge: () => this.state.activeRulesCount(),
+          badgeTone: 'accent'
+        }
+      ]
+    },
+    {
+      title: 'Investigate',
+      items: [
+        {
+          label: 'Incidents',
+          route: '/incidents',
+          icon: 'alert-triangle',
+          badge: () => {
+            const c = this.state.criticalIncidentsCount();
+            return c > 0 ? c : null;
+          },
+          badgeTone: 'critical'
+        },
+        {
+          label: 'Investigations',
+          route: ['/investigations', 'inc-001'],
+          icon: 'git-branch'
+        },
+        {
+          label: 'Forensic Evidence',
+          route: '/evidence',
+          icon: 'database',
+          badge: () => this.state.evidence().length,
+          badgeTone: 'neutral'
+        }
+      ]
+    },
+    {
+      title: 'Report',
+      items: [
+        { label: 'Reports', route: '/reports', icon: 'bar-chart-2' }
+      ]
+    }
+  ];
+
+  getBadgeStyle(tone: 'neutral' | 'critical' | 'accent'): Record<string, string> {
+    if (tone === 'critical') {
+      return {
+        color: 'var(--sev-critical-text)',
+        backgroundColor: 'var(--sev-critical-bg)'
+      };
+    }
+    if (tone === 'accent') {
+      return {
+        color: 'var(--accent-text)',
+        backgroundColor: 'var(--accent-soft)'
+      };
+    }
+    return {
+      color: 'var(--text-secondary)',
+      backgroundColor: 'var(--bg-surface-secondary)'
+    };
   }
 
   onLogout(): void {
+    this.ui.closeMobileSidebar();
     this.state.showToast('Session Terminated', 'Forensic workstation locked. Signed out successfully.', 'info');
     this.auth.logout();
   }

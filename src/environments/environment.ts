@@ -1,6 +1,8 @@
 export const environment = {
   production: false,
   appName: 'ARGUS | Endpoint Security & Forensics',
+  appVersion: '2.0.0',
+  buildId: 'ARGUS-v2.0.0-2026.12.07',
   investigatorName: 'Aarya',
   supabase: {
     projectId: 'xyezqajnjmnlfqjlylbk',

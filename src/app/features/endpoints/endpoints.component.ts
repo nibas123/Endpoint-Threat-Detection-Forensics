@@ -4,235 +4,196 @@ import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SecurityStateService } from '../../core/services/security-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { Endpoint, EndpointStatus } from '../../core/models/security.models';
+import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
+import { PaginationComponent } from '../../shared/components/ui/pagination.component';
+import { EmptyStateComponent } from '../../shared/components/ui/empty-state.component';
+import { SearchFieldComponent } from '../../shared/components/ui/search-field.component';
+import { Endpoint } from '../../core/models/security.models';
+import { formatOsShort } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-endpoints',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, IconComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    FormsModule,
+    IconComponent,
+    StatusBadgeComponent,
+    PaginationComponent,
+    EmptyStateComponent,
+    SearchFieldComponent
+  ],
   template: `
-    <div class="space-y-6">
+    <div class="space-y-5">
       <!-- Page Header -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-line">
         <div>
-          <h1 class="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2.5">
-            <app-icon name="monitor" [size]="22" classNames="text-sky-400"></app-icon>
-            Monitored Windows Endpoints
+          <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
+            Endpoints
           </h1>
-          <p class="text-xs text-slate-400 mt-1">
-            Enterprise fleet telemetry, Sysmon agent health, and continuous endpoint threat scoring.
+          <p class="text-[13px] text-ink-secondary mt-1">
+            Windows 10 and Windows 11 fleet inventory, Sysmon sensor health, and risk posture.
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <button 
-            (click)="triggerAgentHeartbeatScan()"
-            class="px-3.5 py-1.5 rounded-lg bg-[#0e1626] hover:bg-[#152238] border border-[#1e2d47] text-slate-200 text-xs font-medium flex items-center gap-2 transition-colors">
-            <app-icon name="refresh-cw" [size]="13" classNames="text-sky-400"></app-icon>
-            <span>Poll Agent Fleet</span>
+        <button
+          type="button"
+          (click)="triggerAgentHeartbeatScan()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors self-start sm:self-auto">
+          <app-icon name="refresh-cw" [size]="13" classNames="text-ink-secondary"></app-icon>
+          <span>Poll Agent Fleet</span>
+        </button>
+      </div>
+
+      <!-- Compact Summary Strip -->
+      <div class="argus-panel grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Total Enrolled</span>
+          <span class="text-sm font-semibold font-mono text-ink-primary tabular-nums">{{ state.totalEndpoints() }}</span>
+        </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Online</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-healthy-text);">{{ state.onlineEndpoints() }}</span>
+        </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">At Risk</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-critical-text);">{{ atRiskCount() }}</span>
+        </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Under Investigation</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-medium-text);">{{ underInvestigationCount() }}</span>
+        </div>
+      </div>
+
+      <!-- Integrated Filter & Search Toolbar -->
+      <div class="argus-panel p-2.5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+        <div class="flex-1 max-w-sm">
+          <app-search-field
+            [value]="searchQuery()"
+            (valueChange)="onSearchChange($event)"
+            placeholder="Filter hostname, ID, IP, user, or OS...">
+          </app-search-field>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            [ngModel]="statusFilter()"
+            (ngModelChange)="onStatusFilter($event)"
+            aria-label="Filter by agent status"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Status: All</option>
+            <option value="Online">Status: Online</option>
+            <option value="At Risk">Status: At Risk</option>
+            <option value="Under Investigation">Status: Under Investigation</option>
+            <option value="Offline">Status: Offline</option>
+          </select>
+
+          <select
+            [ngModel]="riskFilter()"
+            (ngModelChange)="onRiskFilter($event)"
+            aria-label="Filter by risk level"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Risk: All Levels</option>
+            <option value="HIGH">Risk: High (&ge;70)</option>
+            <option value="MEDIUM">Risk: Medium (30&ndash;69)</option>
+            <option value="LOW">Risk: Low (&lt;30)</option>
+          </select>
+
+          <select
+            [ngModel]="sortBy()"
+            (ngModelChange)="sortBy.set($event)"
+            aria-label="Sort endpoints"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="riskDesc">Sort: Risk (High &rarr; Low)</option>
+            <option value="riskAsc">Sort: Risk (Low &rarr; High)</option>
+            <option value="hostname">Sort: Hostname (A&ndash;Z)</option>
+            <option value="incidents">Sort: Active Incidents</option>
+          </select>
+
+          <button
+            *ngIf="searchQuery() || statusFilter() !== 'ALL' || riskFilter() !== 'ALL'"
+            type="button"
+            (click)="resetFilters()"
+            class="px-2.5 py-1.5 rounded border border-line bg-surface-secondary hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink-primary transition-colors">
+            Reset
           </button>
         </div>
       </div>
 
-      <!-- Quick Summary Metric Bar -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Total Enrolled</span>
-            <div class="text-xl font-bold font-mono text-slate-100 mt-0.5">{{ state.totalEndpoints() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-slate-800 text-slate-300">
-            <app-icon name="server" [size]="16"></app-icon>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Agents Online</span>
-            <div class="text-xl font-bold font-mono text-emerald-400 mt-0.5">{{ state.onlineEndpoints() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
-            <app-icon name="shield-check" [size]="16"></app-icon>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Endpoints At Risk</span>
-            <div class="text-xl font-bold font-mono text-red-400 mt-0.5">
-              {{ atRiskCount() }}
-            </div>
-          </div>
-          <div class="p-2 rounded-lg bg-red-950/60 text-red-400 border border-red-800/40">
-            <app-icon name="shield-alert" [size]="16"></app-icon>
-          </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Under Investigation</span>
-            <div class="text-xl font-bold font-mono text-amber-400 mt-0.5">
-              {{ underInvestigationCount() }}
-            </div>
-          </div>
-          <div class="p-2 rounded-lg bg-amber-950/60 text-amber-400 border border-amber-800/40">
-            <app-icon name="alert-triangle" [size]="16"></app-icon>
-          </div>
-        </div>
-      </div>
-
-      <!-- Filters & Search Toolbar -->
-      <div class="p-4 rounded-xl bg-[#0c1322] border border-[#1b263b] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <!-- Search Input -->
-        <div class="relative flex-1 max-w-sm">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-            <app-icon name="search" [size]="14"></app-icon>
-          </div>
-          <input 
-            type="text" 
-            [(ngModel)]="searchQuery" 
-            placeholder="Search hostname, IP, user, or OS..."
-            class="w-full pl-9 pr-3 py-1.5 bg-[#070b14] border border-[#1e2d47] focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:outline-none">
-        </div>
-
-        <!-- Filter Dropdowns & Sorting -->
-        <div class="flex flex-wrap items-center gap-2.5 text-xs">
-          <!-- Status Filter -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Status:</span>
-            <select 
-              [(ngModel)]="statusFilter"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="ALL">All Statuses</option>
-              <option value="Online">Online</option>
-              <option value="At Risk">At Risk</option>
-              <option value="Under Investigation">Under Investigation</option>
-              <option value="Offline">Offline</option>
-            </select>
-          </div>
-
-          <!-- Risk Filter -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Risk:</span>
-            <select 
-              [(ngModel)]="riskFilter"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="ALL">All Risk Scores</option>
-              <option value="HIGH">High Risk (≥70)</option>
-              <option value="MEDIUM">Medium (30-69)</option>
-              <option value="LOW">Low Risk (&lt;30)</option>
-            </select>
-          </div>
-
-          <!-- Sort Order -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Sort By:</span>
-            <select 
-              [(ngModel)]="sortBy"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="riskDesc">Risk: High to Low</option>
-              <option value="riskAsc">Risk: Low to High</option>
-              <option value="hostname">Hostname (A-Z)</option>
-              <option value="incidents">Active Incidents</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Endpoints Data Table -->
-      <div class="rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead>
-              <tr class="bg-[#080d17] border-b border-slate-800 text-slate-400 text-[11px] font-semibold tracking-wider">
-                <th class="py-3.5 px-4">Hostname &amp; ID</th>
-                <th class="py-3.5 px-4">IP Address</th>
-                <th class="py-3.5 px-4">Operating System</th>
-                <th class="py-3.5 px-4">Active User</th>
-                <th class="py-3.5 px-4 text-center">Risk Score</th>
-                <th class="py-3.5 px-4 text-center">Incidents</th>
-                <th class="py-3.5 px-4">Last Heartbeat</th>
-                <th class="py-3.5 px-4 text-right">Agent Status</th>
+      <!-- Enterprise Data Grid -->
+      <div class="argus-table-wrap">
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 z-10">
+              <tr>
+                <th class="argus-th">Hostname</th>
+                <th class="argus-th hidden xl:table-cell">ID</th>
+                <th class="argus-th">IP Address</th>
+                <th class="argus-th">Operating System</th>
+                <th class="argus-th">User</th>
+                <th class="argus-th text-center">Risk</th>
+                <th class="argus-th text-center">Inc.</th>
+                <th class="argus-th">Heartbeat</th>
+                <th class="argus-th text-right">Status</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/60 font-sans">
-              <tr 
-                *ngFor="let ep of paginatedEndpoints()" 
-                (click)="navigateToEndpoint(ep.id)"
-                class="hover:bg-slate-800/40 transition-colors cursor-pointer group">
-                <td class="py-3 px-4">
-                  <div class="font-mono font-semibold text-slate-100 group-hover:text-sky-300 flex items-center gap-2">
-                    <app-icon name="monitor" [size]="14" classNames="text-slate-400"></app-icon>
+            <tbody>
+              <tr
+                *ngFor="let ep of paginatedEndpoints()"
+                [attr.data-selected]="selectedEndpointId() === ep.id"
+                (click)="selectAndNavigate(ep)"
+                class="argus-tr cursor-pointer">
+                <td class="argus-td font-mono text-xs font-semibold text-ink-primary whitespace-nowrap">
+                  <div class="flex items-center gap-1.5">
+                    <app-icon name="monitor" [size]="13" classNames="text-ink-muted shrink-0"></app-icon>
                     <span>{{ ep.hostname }}</span>
                   </div>
-                  <div class="font-mono text-[10px] text-slate-400 mt-0.5">{{ ep.id }}</div>
                 </td>
-                <td class="py-3 px-4 font-mono text-slate-300">{{ ep.ipAddress }}</td>
-                <td class="py-3 px-4 text-slate-300 truncate max-w-[160px]">{{ ep.os }}</td>
-                <td class="py-3 px-4 font-mono text-slate-400 text-[11px]">{{ ep.loggedInUser }}</td>
-                <td class="py-3 px-4 text-center font-mono">
-                  <span 
-                    class="px-2 py-0.5 rounded text-[11px] font-bold"
-                    [ngClass]="ep.riskScore >= 70 ? 'bg-red-500/20 text-red-300 border border-red-500/30' : (ep.riskScore >= 30 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-300 border border-slate-700/40')">
-                    {{ ep.riskScore }}
-                  </span>
+                <td class="argus-td hidden xl:table-cell font-mono text-[11px] text-ink-secondary whitespace-nowrap">{{ ep.id }}</td>
+                <td class="argus-td font-mono text-xs text-ink-secondary whitespace-nowrap">{{ ep.ipAddress }}</td>
+                <td class="argus-td text-xs text-ink-secondary whitespace-nowrap" [title]="ep.os">{{ formatOsShort(ep.os) }}</td>
+                <td class="argus-td font-mono text-[11px] text-ink-secondary whitespace-nowrap">{{ ep.loggedInUser }}</td>
+                <td class="argus-td text-center font-mono text-xs font-semibold tabular-nums" [style.color]="riskColor(ep.riskScore)">
+                  {{ ep.riskScore }}
                 </td>
-                <td class="py-3 px-4 text-center font-mono">
-                  <span 
+                <td class="argus-td text-center font-mono text-xs tabular-nums">
+                  <span
                     *ngIf="ep.activeIncidentsCount > 0"
-                    class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-300 border border-red-500/40">
-                    {{ ep.activeIncidentsCount }} active
+                    class="font-semibold"
+                    style="color: var(--sev-critical-text);">
+                    {{ ep.activeIncidentsCount }}
                   </span>
-                  <span *ngIf="ep.activeIncidentsCount === 0" class="text-slate-400 text-[11px]">
-                    0
-                  </span>
+                  <span *ngIf="ep.activeIncidentsCount === 0" class="text-ink-muted">0</span>
                 </td>
-                <td class="py-3 px-4 font-mono text-[11px] text-slate-400">{{ ep.lastHeartbeat }}</td>
-                <td class="py-3 px-4 text-right">
-                  <span 
-                    class="px-2.5 py-1 rounded-full text-[10px] font-semibold"
-                    [ngClass]="{
-                      'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20': ep.agentStatus === 'Online',
-                      'bg-red-500/10 text-red-400 border border-red-500/20': ep.agentStatus === 'At Risk',
-                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': ep.agentStatus === 'Under Investigation',
-                      'bg-slate-800 text-slate-400': ep.agentStatus === 'Offline'
-                    }">
-                    {{ ep.agentStatus }}
-                  </span>
+                <td class="argus-td font-mono text-[11px] text-ink-secondary whitespace-nowrap">{{ ep.lastHeartbeat }}</td>
+                <td class="argus-td text-right">
+                  <app-status-badge [status]="ep.agentStatus"></app-status-badge>
                 </td>
               </tr>
 
               <tr *ngIf="paginatedEndpoints().length === 0">
-                <td colspan="8" class="py-12 text-center text-slate-400 text-xs">
-                  <app-icon name="search" [size]="24" classNames="mx-auto mb-2 text-slate-400"></app-icon>
-                  No endpoints match the selected filter criteria.
+                <td colspan="9">
+                  <app-empty-state
+                    icon="monitor"
+                    title="No endpoints match your filters"
+                    description="Try adjusting your hostname query, agent status, or risk score threshold."
+                    actionLabel="Clear filters"
+                    (action)="resetFilters()">
+                  </app-empty-state>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Pagination Controls -->
-        <div class="px-4 py-3 bg-[#080d17] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <div>
-            Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, filteredEndpoints().length) }} of {{ filteredEndpoints().length }} endpoints
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button 
-              [disabled]="currentPage === 1"
-              (click)="currentPage = currentPage - 1"
-              class="px-2.5 py-1 rounded bg-[#0e1626] border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition-colors">
-              Previous
-            </button>
-            <span class="px-2 font-mono text-slate-200">Page {{ currentPage }} of {{ totalPages() }}</span>
-            <button 
-              [disabled]="currentPage >= totalPages()"
-              (click)="currentPage = currentPage + 1"
-              class="px-2.5 py-1 rounded bg-[#0e1626] border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition-colors">
-              Next
-            </button>
-          </div>
-        </div>
+        <app-pagination
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize"
+          [totalItems]="filteredEndpoints().length"
+          itemLabel="endpoints"
+          (pageChange)="currentPage.set($event)">
+        </app-pagination>
       </div>
     </div>
   `
@@ -240,14 +201,14 @@ import { Endpoint, EndpointStatus } from '../../core/models/security.models';
 export class EndpointsComponent {
   state = inject(SecurityStateService);
   router = inject(Router);
-  Math = Math;
 
-  searchQuery = '';
-  statusFilter = 'ALL';
-  riskFilter = 'ALL';
-  sortBy = 'riskDesc';
+  searchQuery = signal<string>('');
+  statusFilter = signal<string>('ALL');
+  riskFilter = signal<string>('ALL');
+  sortBy = signal<string>('riskDesc');
+  selectedEndpointId = signal<string | null>(null);
 
-  currentPage = 1;
+  currentPage = signal<number>(1);
   pageSize = 8;
 
   atRiskCount = computed(() => this.state.endpoints().filter(e => e.agentStatus === 'At Risk').length);
@@ -255,54 +216,84 @@ export class EndpointsComponent {
 
   filteredEndpoints = computed(() => {
     let list = this.state.endpoints();
-    const q = this.searchQuery.toLowerCase().trim();
+    const q = this.searchQuery().toLowerCase().trim();
 
     if (q) {
-      list = list.filter(e => 
-        e.hostname.toLowerCase().includes(q) ||
-        e.ipAddress.toLowerCase().includes(q) ||
-        e.loggedInUser.toLowerCase().includes(q) ||
-        e.os.toLowerCase().includes(q) ||
-        e.id.toLowerCase().includes(q)
+      list = list.filter(
+        e =>
+          e.hostname.toLowerCase().includes(q) ||
+          e.ipAddress.toLowerCase().includes(q) ||
+          e.loggedInUser.toLowerCase().includes(q) ||
+          e.os.toLowerCase().includes(q) ||
+          e.id.toLowerCase().includes(q)
       );
     }
 
-    if (this.statusFilter !== 'ALL') {
-      list = list.filter(e => e.agentStatus === this.statusFilter);
+    if (this.statusFilter() !== 'ALL') {
+      list = list.filter(e => e.agentStatus === this.statusFilter());
     }
 
-    if (this.riskFilter === 'HIGH') {
+    if (this.riskFilter() === 'HIGH') {
       list = list.filter(e => e.riskScore >= 70);
-    } else if (this.riskFilter === 'MEDIUM') {
+    } else if (this.riskFilter() === 'MEDIUM') {
       list = list.filter(e => e.riskScore >= 30 && e.riskScore < 70);
-    } else if (this.riskFilter === 'LOW') {
+    } else if (this.riskFilter() === 'LOW') {
       list = list.filter(e => e.riskScore < 30);
     }
 
-    // Sorting
+    const s = this.sortBy();
     list = [...list].sort((a, b) => {
-      if (this.sortBy === 'riskDesc') return b.riskScore - a.riskScore;
-      if (this.sortBy === 'riskAsc') return a.riskScore - b.riskScore;
-      if (this.sortBy === 'hostname') return a.hostname.localeCompare(b.hostname);
-      if (this.sortBy === 'incidents') return b.activeIncidentsCount - a.activeIncidentsCount;
+      if (s === 'riskDesc') return b.riskScore - a.riskScore;
+      if (s === 'riskAsc') return a.riskScore - b.riskScore;
+      if (s === 'hostname') return a.hostname.localeCompare(b.hostname);
+      if (s === 'incidents') return b.activeIncidentsCount - a.activeIncidentsCount;
       return 0;
     });
 
     return list;
   });
 
-  totalPages = computed(() => Math.ceil(this.filteredEndpoints().length / this.pageSize) || 1);
-
   paginatedEndpoints = computed(() => {
-    const start = (this.currentPage - 1) * this.pageSize;
+    const start = (this.currentPage() - 1) * this.pageSize;
     return this.filteredEndpoints().slice(start, start + this.pageSize);
   });
 
-  navigateToEndpoint(id: string): void {
-    this.router.navigate(['/endpoints', id]);
+  onSearchChange(v: string): void {
+    this.searchQuery.set(v);
+    this.currentPage.set(1);
+  }
+
+  onStatusFilter(v: string): void {
+    this.statusFilter.set(v);
+    this.currentPage.set(1);
+  }
+
+  onRiskFilter(v: string): void {
+    this.riskFilter.set(v);
+    this.currentPage.set(1);
+  }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.statusFilter.set('ALL');
+    this.riskFilter.set('ALL');
+    this.currentPage.set(1);
+  }
+
+  selectAndNavigate(ep: Endpoint): void {
+    this.selectedEndpointId.set(ep.id);
+    this.router.navigate(['/endpoints', ep.id]);
+  }
+
+  riskColor(score: number): string {
+    if (score >= 70) return 'var(--sev-critical-text)';
+    if (score >= 30) return 'var(--sev-medium-text)';
+    return 'var(--sev-healthy-text)';
   }
 
   triggerAgentHeartbeatScan(): void {
-    this.state.showToast('Fleet Polled', 'Heartbeat broadcast sent to 24 Sysmon agents.', 'info');
+    this.state.showToast('Fleet Polled', `Heartbeat check dispatched to ${this.state.totalEndpoints()} Sysmon sensors.`, 'info');
   }
+
+  formatOsShort = formatOsShort;
 }

@@ -4,6 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { SecurityStateService } from '../../core/services/security-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { TabsComponent, ArgusTabItem } from '../../shared/components/ui/tabs.component';
+import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
+import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
 import { SecurityIncident, TimelineEvent, ForensicEvidence, Endpoint, SigmaRule } from '../../core/models/security.models';
 
 export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'evidence' | 'executive';
@@ -11,832 +14,540 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, IconComponent],
+  imports: [CommonModule, FormsModule, RouterModule, IconComponent, TabsComponent, SeverityBadgeComponent, StatusBadgeComponent],
   template: `
-    <div class="space-y-6">
+    <div class="space-y-5 min-w-0 w-full">
       <!-- Header Bar (Hidden on Print) -->
-      <div class="no-print flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
+      <div class="no-print flex flex-col md:flex-row md:items-end justify-between gap-3 pb-4 border-b border-line">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20 font-bold">
-              ARGUS Forensic Suite v2.4
-            </span>
-            <span class="text-[10px] text-slate-400 font-mono">Academic &amp; SOC Defense Dossiers</span>
-          </div>
-          <h1 class="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2.5 mt-1">
-            <app-icon name="bar-chart-2" [size]="22" classNames="text-sky-400"></app-icon>
-            Digital Forensics &amp; Threat Reports
+          <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
+            Reports
           </h1>
-          <p class="text-xs text-slate-400 mt-1">
-            Generate, customize, and export formal incident dossiers, endpoint telemetry audits, Sigma detection engineering analyses, and forensic custody logs.
+          <p class="text-[13px] text-ink-secondary mt-1">
+            Forensic investigation dossiers, fleet posture audits, and Sigma rule effectiveness summaries.
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <button 
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
             (click)="printReport()"
-            class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors">
-            <app-icon name="printer" [size]="14"></app-icon>
-            <span>Print / Save as PDF</span>
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors">
+            <app-icon name="printer" [size]="13"></app-icon>
+            <span>Print / Save PDF</span>
           </button>
-          <button 
+          <button
+            type="button"
             (click)="exportReportJson()"
-            class="px-3 py-1.5 rounded-lg bg-[#0e1626] hover:bg-[#152238] border border-[#1e2d47] text-slate-200 text-xs font-medium flex items-center gap-2 transition-colors">
-            <app-icon name="download" [size]="14"></app-icon>
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors">
+            <app-icon name="download" [size]="13" classNames="text-ink-secondary"></app-icon>
             <span>Export JSON</span>
           </button>
-          <button 
+          <button
+            type="button"
             (click)="exportReportCsv()"
-            class="px-3 py-1.5 rounded-lg bg-[#0e1626] hover:bg-[#152238] border border-[#1e2d47] text-slate-200 text-xs font-medium flex items-center gap-2 transition-colors">
-            <app-icon name="file-text" [size]="14"></app-icon>
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors">
+            <app-icon name="file-text" [size]="13" classNames="text-ink-secondary"></app-icon>
             <span>Export CSV</span>
           </button>
         </div>
       </div>
 
-      <!-- Quick Template Selector Tabs (Hidden on Print) -->
-      <div class="no-print grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <button 
-          (click)="onTemplateChange('investigation')"
-          [ngClass]="selectedTemplate === 'investigation' ? 'bg-sky-500/15 border-sky-500/60 text-sky-200 shadow-md shadow-sky-500/10' : 'bg-[#0c1322] border-[#1b263b] text-slate-400 hover:text-slate-200 hover:bg-[#111a2e]'"
-          class="p-3 rounded-xl border text-left transition-all flex flex-col justify-between group">
-          <div class="flex items-center justify-between mb-2">
-            <span class="w-7 h-7 rounded-lg flex items-center justify-center" [ngClass]="selectedTemplate === 'investigation' ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300 group-hover:bg-slate-700'">
-              <app-icon name="git-branch" [size]="14"></app-icon>
-            </span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#070b14] border border-slate-800 text-slate-300">
-              {{ state.incidents().length }} Cases
-            </span>
-          </div>
-          <div class="text-xs font-bold leading-snug">Incident Investigation</div>
-          <div class="text-[10px] text-slate-400 mt-1 line-clamp-1">Multi-stage attack timeline &amp; root cause</div>
-        </button>
+      <!-- Compact Template Tabs (Hidden on Print) -->
+      <div class="no-print space-y-3">
+        <app-tabs
+          [tabs]="reportTabs"
+          [activeTab]="selectedTemplate"
+          (tabChange)="onTemplateChange($event)">
+        </app-tabs>
 
-        <button 
-          (click)="onTemplateChange('endpoint')"
-          [ngClass]="selectedTemplate === 'endpoint' ? 'bg-sky-500/15 border-sky-500/60 text-sky-200 shadow-md shadow-sky-500/10' : 'bg-[#0c1322] border-[#1b263b] text-slate-400 hover:text-slate-200 hover:bg-[#111a2e]'"
-          class="p-3 rounded-xl border text-left transition-all flex flex-col justify-between group">
-          <div class="flex items-center justify-between mb-2">
-            <span class="w-7 h-7 rounded-lg flex items-center justify-center" [ngClass]="selectedTemplate === 'endpoint' ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300 group-hover:bg-slate-700'">
-              <app-icon name="monitor" [size]="14"></app-icon>
-            </span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#070b14] border border-slate-800 text-slate-300">
-              {{ state.endpoints().length }} Hosts
-            </span>
-          </div>
-          <div class="text-xs font-bold leading-snug">Fleet Endpoint Health</div>
-          <div class="text-[10px] text-slate-400 mt-1 line-clamp-1">Host telemetry &amp; posture audit</div>
-        </button>
+        <!-- Dynamic Filter Controls -->
+        <div class="argus-panel p-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+            <ng-container *ngIf="selectedTemplate === 'investigation'">
+              <span class="text-ink-secondary pl-1">Target Case:</span>
+              <select
+                [ngModel]="selectedIncidentId"
+                (ngModelChange)="onIncidentSelect($event)"
+                aria-label="Target incident case"
+                class="argus-input px-2.5 py-1.5 text-xs font-mono cursor-pointer w-full sm:w-auto sm:max-w-md max-w-full">
+                <option *ngFor="let inc of state.incidents()" [value]="inc.id">
+                  {{ inc.incidentNumber }} &ndash; {{ inc.title }}
+                </option>
+              </select>
+            </ng-container>
 
-        <button 
-          (click)="onTemplateChange('detection')"
-          [ngClass]="selectedTemplate === 'detection' ? 'bg-sky-500/15 border-sky-500/60 text-sky-200 shadow-md shadow-sky-500/10' : 'bg-[#0c1322] border-[#1b263b] text-slate-400 hover:text-slate-200 hover:bg-[#111a2e]'"
-          class="p-3 rounded-xl border text-left transition-all flex flex-col justify-between group">
-          <div class="flex items-center justify-between mb-2">
-            <span class="w-7 h-7 rounded-lg flex items-center justify-center" [ngClass]="selectedTemplate === 'detection' ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300 group-hover:bg-slate-700'">
-              <app-icon name="file-code" [size]="14"></app-icon>
-            </span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#070b14] border border-slate-800 text-slate-300">
-              {{ state.rules().length }} Rules
-            </span>
-          </div>
-          <div class="text-xs font-bold leading-snug">Sigma Detection Report</div>
-          <div class="text-[10px] text-slate-400 mt-1 line-clamp-1">Rule hits &amp; ATT&amp;CK coverage</div>
-        </button>
+            <ng-container *ngIf="selectedTemplate === 'endpoint'">
+              <span class="text-ink-secondary pl-1">Scope:</span>
+              <select
+                [(ngModel)]="selectedEndpointFilter"
+                aria-label="Endpoint scope"
+                class="argus-input px-2.5 py-1.5 text-xs font-mono cursor-pointer">
+                <option value="all">All Fleet Endpoints ({{ state.endpoints().length }})</option>
+                <option *ngFor="let ep of state.endpoints()" [value]="ep.id">
+                  {{ ep.hostname }} ({{ ep.ipAddress }})
+                </option>
+              </select>
+            </ng-container>
 
-        <button 
-          (click)="onTemplateChange('evidence')"
-          [ngClass]="selectedTemplate === 'evidence' ? 'bg-sky-500/15 border-sky-500/60 text-sky-200 shadow-md shadow-sky-500/10' : 'bg-[#0c1322] border-[#1b263b] text-slate-400 hover:text-slate-200 hover:bg-[#111a2e]'"
-          class="p-3 rounded-xl border text-left transition-all flex flex-col justify-between group">
-          <div class="flex items-center justify-between mb-2">
-            <span class="w-7 h-7 rounded-lg flex items-center justify-center" [ngClass]="selectedTemplate === 'evidence' ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300 group-hover:bg-slate-700'">
-              <app-icon name="database" [size]="14"></app-icon>
-            </span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#070b14] border border-slate-800 text-slate-300">
-              {{ state.evidence().length }} Artifacts
-            </span>
-          </div>
-          <div class="text-xs font-bold leading-snug">Evidence Custody Log</div>
-          <div class="text-[10px] text-slate-400 mt-1 line-clamp-1">SHA-256 integrity &amp; chain of custody</div>
-        </button>
+            <ng-container *ngIf="selectedTemplate === 'detection'">
+              <span class="text-ink-secondary pl-1">Severity Filter:</span>
+              <select
+                [(ngModel)]="selectedRuleSeverityFilter"
+                aria-label="Rule severity filter"
+                class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+                <option value="all">All Severities</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </ng-container>
 
-        <button 
-          (click)="onTemplateChange('executive')"
-          [ngClass]="selectedTemplate === 'executive' ? 'bg-sky-500/15 border-sky-500/60 text-sky-200 shadow-md shadow-sky-500/10' : 'bg-[#0c1322] border-[#1b263b] text-slate-400 hover:text-slate-200 hover:bg-[#111a2e]'"
-          class="p-3 rounded-xl border text-left transition-all flex flex-col justify-between group col-span-2 sm:col-span-1">
-          <div class="flex items-center justify-between mb-2">
-            <span class="w-7 h-7 rounded-lg flex items-center justify-center" [ngClass]="selectedTemplate === 'executive' ? 'bg-sky-500 text-white' : 'bg-slate-800 text-slate-300 group-hover:bg-slate-700'">
-              <app-icon name="shield" [size]="14"></app-icon>
-            </span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold">
-              C-Level
-            </span>
-          </div>
-          <div class="text-xs font-bold leading-snug">Executive Briefing</div>
-          <div class="text-[10px] text-slate-400 mt-1 line-clamp-1">Strategic posture &amp; remediation roadmap</div>
-        </button>
-      </div>
+            <ng-container *ngIf="selectedTemplate === 'evidence'">
+              <span class="text-ink-secondary pl-1">Artifact Category:</span>
+              <select
+                [(ngModel)]="selectedEvidenceTypeFilter"
+                aria-label="Evidence category filter"
+                class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+                <option value="all">All Artifact Types</option>
+                <option value="Suspicious Executables">Suspicious Executables (.exe)</option>
+                <option value="Windows Event Logs">Windows Event Logs (.evtx)</option>
+                <option value="Process Information">Memory Dumps (.dmp)</option>
+                <option value="Registry Information">Registry Hives (.reg)</option>
+              </select>
+            </ng-container>
 
-      <!-- Report Generator Filter Toolbar (Hidden on Print) -->
-      <div class="no-print p-4 rounded-xl bg-[#0c1322] border border-[#1b263b] flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3 text-xs">
-          <!-- Template selector -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-3 py-1.5 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400 font-semibold">Active Template:</span>
-            <select 
-              [ngModel]="selectedTemplate"
-              (ngModelChange)="onTemplateChange($event)"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer font-medium">
-              <option value="investigation">Comprehensive Incident Investigation Report</option>
-              <option value="endpoint">Fleet Endpoint Security Health Summary</option>
-              <option value="detection">Sigma Detection Performance &amp; Rule Hits</option>
-              <option value="evidence">Digital Forensic Evidence &amp; Custody Log</option>
-              <option value="executive">Executive Threat Posture &amp; SOC Summary</option>
-            </select>
+            <ng-container *ngIf="selectedTemplate === 'executive'">
+              <span class="text-ink-secondary pl-1">Audience: CISO &amp; Academic Evaluation Committee</span>
+            </ng-container>
           </div>
 
-          <!-- Dynamic Filter for Investigation Template -->
-          <div *ngIf="selectedTemplate === 'investigation'" class="flex items-center gap-1.5 bg-[#070b14] px-3 py-1.5 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400 font-semibold">Target Case:</span>
-            <select 
-              [ngModel]="selectedIncidentId"
-              (ngModelChange)="onIncidentSelect($event)"
-              class="bg-transparent text-sky-400 focus:outline-none cursor-pointer font-mono font-bold max-w-xs truncate">
-              <option *ngFor="let inc of state.incidents()" [value]="inc.id">
-                {{ inc.incidentNumber }} – {{ inc.title }}
-              </option>
-            </select>
+          <div class="text-[11px] font-mono text-ink-secondary pr-1">
+            {{ currentDate }} &middot; Lead: Aarya
           </div>
-
-          <!-- Dynamic Filter for Endpoint Template -->
-          <div *ngIf="selectedTemplate === 'endpoint'" class="flex items-center gap-1.5 bg-[#070b14] px-3 py-1.5 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400 font-semibold">Target Scope:</span>
-            <select 
-              [(ngModel)]="selectedEndpointFilter"
-              class="bg-transparent text-sky-400 focus:outline-none cursor-pointer font-mono font-medium">
-              <option value="all">Entire Monitored Fleet (All {{ state.endpoints().length }} Hosts)</option>
-              <option *ngFor="let ep of state.endpoints()" [value]="ep.id">
-                {{ ep.hostname }} ({{ ep.ipAddress }})
-              </option>
-            </select>
-          </div>
-
-          <!-- Dynamic Filter for Detection Template -->
-          <div *ngIf="selectedTemplate === 'detection'" class="flex items-center gap-1.5 bg-[#070b14] px-3 py-1.5 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400 font-semibold">Severity Filter:</span>
-            <select 
-              [(ngModel)]="selectedRuleSeverityFilter"
-              class="bg-transparent text-sky-400 focus:outline-none cursor-pointer font-mono font-medium">
-              <option value="all">All Severities</option>
-              <option value="Critical">Critical Severity</option>
-              <option value="High">High Severity</option>
-              <option value="Medium">Medium Severity</option>
-              <option value="Low">Low Severity</option>
-            </select>
-          </div>
-
-          <!-- Dynamic Filter for Evidence Template -->
-          <div *ngIf="selectedTemplate === 'evidence'" class="flex items-center gap-1.5 bg-[#070b14] px-3 py-1.5 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400 font-semibold">Evidence Category:</span>
-            <select 
-              [(ngModel)]="selectedEvidenceTypeFilter"
-              class="bg-transparent text-sky-400 focus:outline-none cursor-pointer font-mono font-medium">
-              <option value="all">All Artifact Types</option>
-              <option value="Suspicious Executables">Suspicious Executables (.exe)</option>
-              <option value="Windows Event Logs">Windows Event Logs (.evtx)</option>
-              <option value="Process Information">Memory Dumps (.dmp)</option>
-              <option value="Registry Information">Registry Hives (.reg)</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="text-[11px] text-slate-400 font-mono">
-          Generated: {{ currentDate }} &bull; Author: <strong class="text-slate-200">Aarya (Lead Investigator)</strong>
         </div>
       </div>
 
-      <!-- ========================================================================= -->
-      <!-- PRINTABLE DOCUMENT CONTAINER                                             -->
-      <!-- ========================================================================= -->
-      <div class="printable-card p-8 rounded-2xl bg-[#0c1322] border border-[#1b263b] shadow-2xl text-slate-200 space-y-8 font-sans max-w-5xl mx-auto">
-        
-        <!-- ===================================================================== -->
-        <!-- TEMPLATE 1: COMPREHENSIVE INCIDENT INVESTIGATION REPORT               -->
-        <!-- ===================================================================== -->
+      <!-- ===================================================================== -->
+      <!-- PRINTABLE REPORT DOCUMENT                                             -->
+      <!-- ===================================================================== -->
+      <article class="printable-card argus-panel p-4 sm:p-8 space-y-7 max-w-5xl mx-auto w-full min-w-0 overflow-hidden">
+
+        <!-- TEMPLATE 1: INCIDENT INVESTIGATION REPORT -->
         <ng-container *ngIf="selectedTemplate === 'investigation'">
-          <!-- Document Header -->
-          <div class="border-b-2 border-sky-500/80 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <header class="border-b-2 border-accent pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <div class="flex items-center gap-2">
-                <span class="font-mono text-xl font-bold tracking-widest text-slate-100">ARGUS</span>
-                <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">
-                  Incident Forensic Dossier
+                <span class="font-mono text-base font-bold tracking-wider text-ink-primary">ARGUS</span>
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-medium bg-accent-soft border border-accent-border text-accent-text">
+                  Incident Investigation Report
                 </span>
               </div>
-              <p class="text-xs text-slate-400 mt-1 font-mono">
-                Unified Rule-Based Framework for Endpoint Threat Detection, Event Correlation, and Forensic Reconstruction
+              <p class="text-xs text-ink-secondary mt-1">
+                Endpoint Threat Detection, Sigma Rule Correlation, and Forensic Timeline Reconstruction
               </p>
             </div>
-
-            <div class="text-right font-mono text-xs text-slate-400">
-              <div>Case Ref: <strong class="text-sky-300">{{ selectedIncident?.incidentNumber }}</strong></div>
-              <div>Classification: <strong class="text-red-400">CONFIDENTIAL / INCIDENT RESPONSE</strong></div>
-              <div>Generated: {{ currentDate }}</div>
+            <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
+              <div>Case Ref: <strong class="text-ink-primary">{{ selectedIncident?.incidentNumber }}</strong></div>
+              <div>Classification: <strong style="color: var(--sev-critical-text);">CONFIDENTIAL / IR</strong></div>
+              <div>{{ currentDate }}</div>
             </div>
-          </div>
+          </header>
 
-          <!-- 1. Incident Overview Section -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1 flex items-center gap-2">
-              <span>1. Incident &amp; Threat Intelligence Summary</span>
+          <section class="space-y-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Incident Summary
             </h2>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-[#070b14] border border-slate-800 font-mono text-xs">
+            <div class="argus-panel-secondary p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div>
-                <span class="text-slate-400 text-[10px] block font-sans">Incident Number</span>
-                <strong class="text-sky-300 font-bold">{{ selectedIncident?.incidentNumber }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] block font-sans">Calculated Risk Score</span>
-                <strong class="text-red-400 font-bold">{{ selectedIncident?.riskScore }}/100 ({{ selectedIncident?.severity }})</strong>
+                <div class="text-[11px] text-ink-secondary">Incident ID</div>
+                <div class="font-mono font-semibold text-accent-text mt-0.5">{{ selectedIncident?.incidentNumber }}</div>
               </div>
               <div>
-                <span class="text-slate-400 text-[10px] block font-sans">Investigation Status</span>
-                <strong class="text-emerald-400 font-bold">{{ selectedIncident?.status }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] block font-sans">Lead Case Investigator</span>
-                <strong class="text-slate-200">{{ selectedIncident?.analystAssigned || 'Aarya' }}</strong>
-              </div>
-            </div>
-
-            <div class="text-xs text-slate-300 leading-relaxed mt-2">
-              <strong class="text-slate-200">Incident Title:</strong> {{ selectedIncident?.title }}
-            </div>
-
-            <div class="text-xs text-slate-300 leading-relaxed">
-              <strong class="text-slate-200">Executive Summary:</strong> {{ selectedIncident?.description }}
-            </div>
-
-            <div class="text-xs text-slate-300 leading-relaxed bg-[#070b14] p-3 rounded-lg border border-slate-800">
-              <strong class="text-sky-300">Root Cause Hypothesis:</strong> {{ selectedIncident?.rootCauseHypothesis || 'Spear-phishing vector with weaponized payload and living-off-the-land execution.' }}
-            </div>
-
-            <div *ngIf="selectedIncident?.notes && selectedIncident!.notes.length > 0" class="space-y-1.5 mt-2">
-              <div class="text-[11px] font-bold text-slate-400 uppercase font-mono">Case Notes Log:</div>
-              <div *ngFor="let n of selectedIncident?.notes" class="text-xs p-2.5 rounded bg-[#070b14] border border-slate-800/80">
-                <span class="text-sky-400 font-mono font-bold text-[11px]">{{ n.timestamp }}</span> &bull; 
-                <span class="text-slate-300 font-semibold text-[11px]">{{ n.author }}:</span> 
-                <span class="text-slate-300 ml-1">{{ n.content }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Affected Endpoint Details -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1 flex items-center gap-2">
-              <span>2. Affected Host Telemetry Profile</span>
-            </h2>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#070b14] border border-slate-800 text-xs font-mono">
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Hostname</span>
-                <span class="text-slate-100 font-bold">{{ targetEndpoint?.hostname || selectedIncident?.hostname }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Assigned IPv4 Address</span>
-                <span class="text-slate-100">{{ targetEndpoint?.ipAddress || '10.0.4.15' }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Operating System</span>
-                <span class="text-slate-100">{{ targetEndpoint?.os || 'Windows 11 Pro 23H2' }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Authenticated User</span>
-                <span class="text-slate-100">{{ targetEndpoint?.loggedInUser || 'corp\\j.miller' }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Sensor / Sysmon Version</span>
-                <span class="text-slate-100">{{ targetEndpoint?.systemInfo?.sysmonVersion || 'Sysmon v15.11 (Schema 4.90)' }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Host Agent Status</span>
-                <span class="text-red-400 font-bold">{{ targetEndpoint?.agentStatus || 'At Risk' }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Triggered Sigma Rules & Detection Logic -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1 flex items-center gap-2">
-              <span>3. Triggered Sigma Detection Signatures ({{ selectedIncident?.correlatedRuleIds?.length || 0 }} Rules)</span>
-            </h2>
-
-            <div class="space-y-2">
-              <div 
-                *ngFor="let ruleId of selectedIncident?.correlatedRuleIds"
-                class="p-3 rounded-lg bg-[#070b14] border border-slate-800 text-xs">
-                <div class="flex items-center justify-between font-mono text-[11px] mb-1">
-                  <span class="font-bold text-sky-400">{{ ruleId }} &bull; {{ getRuleTitle(ruleId) }}</span>
-                  <span class="text-amber-400 font-semibold">{{ getRuleSeverity(ruleId) }}</span>
-                </div>
-                <p class="text-slate-400 text-[11px]">{{ getRuleDescription(ruleId) }}</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. MITRE ATT&CK Matrix -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1 flex items-center gap-2">
-              <span>4. MITRE ATT&amp;CK Adversary Mapping</span>
-            </h2>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div 
-                *ngFor="let t of selectedIncident?.mitreTechniques" 
-                class="p-3 rounded-lg bg-[#070b14] border border-slate-800 text-xs">
-                <div class="font-mono text-sky-400 font-bold text-[11px]">{{ t.id }}</div>
-                <div class="font-semibold text-slate-200 mt-0.5">{{ t.name }}</div>
-                <div class="text-[10px] text-slate-400 mt-1 uppercase font-mono">{{ t.tactic }}</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 5. Forensic Attack Timeline Table -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1 flex items-center gap-2">
-              <span>5. Forensic Timeline Reconstruction ({{ timeline.length }} Events)</span>
-            </h2>
-
-            <div class="rounded-xl border border-slate-800 overflow-hidden">
-              <table class="w-full text-left text-xs font-mono">
-                <thead class="bg-[#070b14] border-b border-slate-800 text-slate-400 text-[10px] uppercase font-sans">
-                  <tr>
-                    <th class="py-2 px-3">Time</th>
-                    <th class="py-2 px-3">Attack Stage</th>
-                    <th class="py-2 px-3">PID</th>
-                    <th class="py-2 px-3">Observed Process Activity</th>
-                    <th class="py-2 px-3 text-right">Severity</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/60">
-                  <tr *ngFor="let t of timeline" class="hover:bg-slate-800/20">
-                    <td class="py-2.5 px-3 text-sky-300 font-bold whitespace-nowrap">{{ t.timestamp }}</td>
-                    <td class="py-2.5 px-3 font-sans text-slate-300 font-medium whitespace-nowrap">{{ t.title }}</td>
-                    <td class="py-2.5 px-3 text-slate-400">{{ t.pid || 'N/A' }}</td>
-                    <td class="py-2.5 px-3 text-slate-300 truncate max-w-sm">{{ t.description }}</td>
-                    <td class="py-2.5 px-3 text-right font-sans">
-                      <span 
-                        class="px-2 py-0.5 rounded text-[10px] font-bold"
-                        [ngClass]="t.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : 'bg-slate-800 text-slate-300'">
-                        {{ t.severity }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- 6. Forensic Evidence Inventory -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-sky-400 border-b border-slate-800 pb-1 flex items-center gap-2">
-              <span>6. Seized Forensic Artifacts &amp; Cryptographic Integrity</span>
-            </h2>
-
-            <div class="space-y-2">
-              <div 
-                *ngFor="let ev of evidenceList" 
-                class="p-3 rounded-lg bg-[#070b14] border border-slate-800 text-xs font-mono">
-                <div class="flex items-center justify-between text-[11px] mb-1">
-                  <span class="font-bold text-sky-300">{{ ev.evidenceId }} – {{ ev.fileName }} ({{ ev.evidenceType }})</span>
-                  <span class="text-emerald-400 font-semibold">{{ ev.integrityStatus }}</span>
-                </div>
-                <div class="text-slate-400 text-[10px]">Path: {{ ev.filePath }} &bull; Size: {{ ev.fileSize }} &bull; Source: {{ ev.collectionSource }}</div>
-                <div class="text-sky-300 text-[10px] break-all select-all mt-1">SHA-256: {{ ev.sha256Hash }}</div>
-              </div>
-            </div>
-          </div>
-        </ng-container>
-
-        <!-- ===================================================================== -->
-        <!-- TEMPLATE 2: FLEET ENDPOINT SECURITY HEALTH SUMMARY                   -->
-        <!-- ===================================================================== -->
-        <ng-container *ngIf="selectedTemplate === 'endpoint'">
-          <!-- Document Header -->
-          <div class="border-b-2 border-emerald-500/80 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-xl font-bold tracking-widest text-slate-100">ARGUS</span>
-                <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                  Fleet Telemetry Audit
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-1 font-mono">
-                Enterprise Windows Endpoint Fleet Security Health, Telemetry Ingestion, and Risk Assessment
-              </p>
-            </div>
-
-            <div class="text-right font-mono text-xs text-slate-400">
-              <div>Scope: <strong class="text-emerald-300">{{ selectedEndpointFilter === 'all' ? 'All Fleet Endpoints' : getEndpoint(selectedEndpointFilter)?.hostname }}</strong></div>
-              <div>Classification: <strong class="text-slate-300">INTERNAL / SOC AUDIT</strong></div>
-              <div>Generated: {{ currentDate }}</div>
-            </div>
-          </div>
-
-          <!-- 1. Fleet Overview KPI Grid -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800 pb-1">
-              1. Fleet Telemetry &amp; Health Overview
-            </h2>
-
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-[#070b14] border border-slate-800 font-mono text-xs text-center">
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Total Endpoints</span>
-                <strong class="text-xl text-slate-100">{{ state.endpoints().length }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Online &amp; Healthy</span>
-                <strong class="text-xl text-emerald-400">{{ state.onlineEndpoints() }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">At Risk</span>
-                <strong class="text-xl text-amber-400">{{ atRiskEndpointsCount }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Under Investigation</span>
-                <strong class="text-xl text-red-400">{{ underInvestigationCount }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Sysmon Coverage</span>
-                <strong class="text-xl text-sky-400">100%</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Endpoint Detailed Inventory Table -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800 pb-1">
-              2. Monitored Endpoint Telemetry Inventory ({{ filteredEndpoints.length }} Selected)
-            </h2>
-
-            <div class="rounded-xl border border-slate-800 overflow-hidden">
-              <table class="w-full text-left text-xs font-mono">
-                <thead class="bg-[#070b14] border-b border-slate-800 text-slate-400 text-[10px] uppercase font-sans">
-                  <tr>
-                    <th class="py-2.5 px-3">Hostname</th>
-                    <th class="py-2.5 px-3">IP Address</th>
-                    <th class="py-2.5 px-3">Operating System</th>
-                    <th class="py-2.5 px-3">Active User</th>
-                    <th class="py-2.5 px-3 text-center">CPU/RAM</th>
-                    <th class="py-2.5 px-3 text-center">Risk Score</th>
-                    <th class="py-2.5 px-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/60">
-                  <tr *ngFor="let ep of filteredEndpoints" class="hover:bg-slate-800/20">
-                    <td class="py-2 px-3 font-bold text-sky-300">
-                      {{ ep.hostname }}
-                      <span *ngIf="ep.isIsolated" class="ml-1 text-[9px] px-1 rounded bg-red-500/20 text-red-300 border border-red-500/40 font-sans">ISOLATED</span>
-                    </td>
-                    <td class="py-2 px-3 text-slate-300">{{ ep.ipAddress }}</td>
-                    <td class="py-2 px-3 text-slate-300 font-sans truncate max-w-xs">{{ ep.os }}</td>
-                    <td class="py-2 px-3 text-slate-300">{{ ep.loggedInUser }}</td>
-                    <td class="py-2 px-3 text-center text-slate-400">{{ ep.cpuUsage }}% / {{ ep.ramUsage }}%</td>
-                    <td class="py-2 px-3 text-center">
-                      <span 
-                        class="px-2 py-0.5 rounded text-[10px] font-bold"
-                        [ngClass]="ep.riskScore >= 75 ? 'bg-red-500/20 text-red-300' : (ep.riskScore >= 50 ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300')">
-                        {{ ep.riskScore }}/100
-                      </span>
-                    </td>
-                    <td class="py-2 px-3 text-right">
-                      <span 
-                        class="px-2 py-0.5 rounded text-[10px] font-bold font-sans"
-                        [ngClass]="ep.agentStatus === 'Online' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'">
-                        {{ ep.agentStatus }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- 3. Suspicious Process Execution Telemetry -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400 border-b border-slate-800 pb-1">
-              3. Suspicious Active Process Telemetry (Sysmon Event 1)
-            </h2>
-
-            <div class="space-y-2">
-              <ng-container *ngFor="let ep of filteredEndpoints">
-                <div *ngFor="let p of getSuspiciousProcesses(ep)" class="p-3 rounded-lg bg-[#070b14] border border-red-900/40 text-xs font-mono">
-                  <div class="flex items-center justify-between text-[11px] mb-1">
-                    <span class="font-bold text-red-400">{{ ep.hostname }} &bull; PID {{ p.pid }} &bull; {{ p.name }}</span>
-                    <span class="text-red-400 font-semibold uppercase">Threat Flagged</span>
-                  </div>
-                  <div class="text-slate-300 text-[11px] break-all select-all">{{ p.commandLine }}</div>
-                  <div class="text-slate-400 text-[10px] mt-1 font-sans">User: {{ p.user }} &bull; CPU: {{ p.cpu }}% &bull; RAM: {{ p.memory }}</div>
-                </div>
-              </ng-container>
-            </div>
-          </div>
-        </ng-container>
-
-        <!-- ===================================================================== -->
-        <!-- TEMPLATE 3: SIGMA DETECTION PERFORMANCE & RULE HITS                  -->
-        <!-- ===================================================================== -->
-        <ng-container *ngIf="selectedTemplate === 'detection'">
-          <!-- Document Header -->
-          <div class="border-b-2 border-amber-500/80 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-xl font-bold tracking-widest text-slate-100">ARGUS</span>
-                <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  Detection Engineering Dossier
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-1 font-mono">
-                Sigma HQ Rule Detection Engine Performance, MITRE ATT&amp;CK Coverage, and Telemetry Hit Metrics
-              </p>
-            </div>
-
-            <div class="text-right font-mono text-xs text-slate-400">
-              <div>Engine: <strong class="text-amber-300">ARGUS Sigma Correlator v2.4</strong></div>
-              <div>Active Rules: <strong class="text-emerald-400">{{ state.activeRulesCount() }}</strong></div>
-              <div>Generated: {{ currentDate }}</div>
-            </div>
-          </div>
-
-          <!-- 1. Detection Performance KPIs -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1">
-              1. Detection Engine Performance Metrics
-            </h2>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#070b14] border border-slate-800 font-mono text-xs text-center">
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Total Sigma Rules</span>
-                <strong class="text-xl text-slate-100">{{ state.rules().length }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Active in Engine</span>
-                <strong class="text-xl text-emerald-400">{{ state.activeRulesCount() }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Total Telemetry Hits</span>
-                <strong class="text-xl text-sky-400">{{ totalRuleTriggers }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Estimated FP Ratio</span>
-                <strong class="text-xl text-emerald-400">&lt; 1.2%</strong>
-              </div>
-            </div>
-          </div>
-
-          <!-- 2. Sigma Rules Catalog Table -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 border-b border-slate-800 pb-1">
-              2. Sigma HQ Rules Performance &amp; Triggers ({{ filteredRules.length }} Rules)
-            </h2>
-
-            <div class="rounded-xl border border-slate-800 overflow-hidden">
-              <table class="w-full text-left text-xs font-mono">
-                <thead class="bg-[#070b14] border-b border-slate-800 text-slate-400 text-[10px] uppercase font-sans">
-                  <tr>
-                    <th class="py-2.5 px-3">Rule ID</th>
-                    <th class="py-2.5 px-3">Rule Title</th>
-                    <th class="py-2.5 px-3">MITRE Technique</th>
-                    <th class="py-2.5 px-3">Log Source</th>
-                    <th class="py-2.5 px-3 text-center">Hits</th>
-                    <th class="py-2.5 px-3 text-right">Severity</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800/60">
-                  <tr *ngFor="let r of filteredRules" class="hover:bg-slate-800/20">
-                    <td class="py-2 px-3 font-bold text-sky-300">{{ r.ruleId }}</td>
-                    <td class="py-2 px-3 text-slate-200 font-sans font-medium">{{ r.title }}</td>
-                    <td class="py-2 px-3 text-slate-400">{{ r.mitreTechniqueId }} ({{ r.mitreTactic }})</td>
-                    <td class="py-2 px-3 text-slate-300">{{ r.logSource }}</td>
-                    <td class="py-2 px-3 text-center text-sky-400 font-bold">{{ r.triggerCount }}</td>
-                    <td class="py-2 px-3 text-right">
-                      <span 
-                        class="px-2 py-0.5 rounded text-[10px] font-bold font-sans"
-                        [ngClass]="r.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : (r.severity === 'High' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300')">
-                        {{ r.severity }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </ng-container>
-
-        <!-- ===================================================================== -->
-        <!-- TEMPLATE 4: DIGITAL FORENSIC EVIDENCE & CUSTODY LOG                  -->
-        <!-- ===================================================================== -->
-        <ng-container *ngIf="selectedTemplate === 'evidence'">
-          <!-- Document Header -->
-          <div class="border-b-2 border-indigo-500/80 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-xl font-bold tracking-widest text-slate-100">ARGUS</span>
-                <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
-                  Chain of Custody Ledger
-                </span>
-              </div>
-              <p class="text-xs text-slate-400 mt-1 font-mono">
-                Digital Evidence Vault, Cryptographic SHA-256 Hashes, and ISO/IEC 27037 Forensic Chain of Custody Audit
-              </p>
-            </div>
-
-            <div class="text-right font-mono text-xs text-slate-400">
-              <div>Seized Items: <strong class="text-indigo-300">{{ state.evidence().length }} Artifacts</strong></div>
-              <div>Integrity: <strong class="text-emerald-400">100% Cryptographically Verified</strong></div>
-              <div>Generated: {{ currentDate }}</div>
-            </div>
-          </div>
-
-          <!-- 1. Master Evidence Ledger -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-indigo-400 border-b border-slate-800 pb-1">
-              1. Seized Digital Evidence Master Ledger ({{ filteredEvidence.length }} Items)
-            </h2>
-
-            <div class="space-y-3">
-              <div 
-                *ngFor="let ev of filteredEvidence" 
-                class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs font-mono space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
-                  <div class="flex items-center gap-2">
-                    <span class="font-bold text-sky-300 text-sm">{{ ev.evidenceId }}</span>
-                    <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">{{ ev.evidenceType }}</span>
-                  </div>
-                  <span class="text-emerald-400 font-bold text-[11px]">{{ ev.integrityStatus }}</span>
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                  <div><span class="text-slate-400 font-sans block">File Name</span> <strong class="text-slate-200">{{ ev.fileName }}</strong></div>
-                  <div><span class="text-slate-400 font-sans block">Host Endpoint</span> <span class="text-slate-300">{{ ev.hostname }}</span></div>
-                  <div><span class="text-slate-400 font-sans block">Size</span> <span class="text-slate-300">{{ ev.fileSize }}</span></div>
-                  <div><span class="text-slate-400 font-sans block">Seizure Time</span> <span class="text-slate-300">{{ ev.collectionTimestamp }}</span></div>
-                </div>
-
-                <div class="text-[11px] text-slate-300">
-                  <span class="text-slate-400 font-sans">Storage Path:</span> {{ ev.filePath }}
-                </div>
-
-                <div class="p-2 rounded bg-slate-900 border border-slate-800 text-sky-300 text-[11px] break-all select-all">
-                  SHA-256 Digest: {{ ev.sha256Hash }}
-                </div>
-
-                <div class="text-[11px] text-slate-400 font-sans">
-                  <strong>Analyst Notes:</strong> {{ ev.artifactNotes }}
+                <div class="text-[11px] text-ink-secondary">Risk Score</div>
+                <div class="font-mono font-semibold mt-0.5" style="color: var(--sev-critical-text);">
+                  {{ selectedIncident?.riskScore }}/100 ({{ selectedIncident?.severity }})
                 </div>
               </div>
+              <div>
+                <div class="text-[11px] text-ink-secondary">Status</div>
+                <div class="font-semibold text-ink-primary mt-0.5">{{ selectedIncident?.status }}</div>
+              </div>
+              <div>
+                <div class="text-[11px] text-ink-secondary">Analyst</div>
+                <div class="font-medium text-ink-primary mt-0.5">{{ selectedIncident?.analystAssigned || 'Aarya' }}</div>
+              </div>
             </div>
-          </div>
-
-          <!-- 2. Evidence Standards Declaration -->
-          <div class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs space-y-2 text-slate-300 leading-relaxed font-sans">
-            <h3 class="font-bold text-slate-100 uppercase tracking-wide text-xs">Forensic Admissibility &amp; Integrity Compliance:</h3>
-            <p>
-              All digital artifacts logged above were acquired in accordance with ISO/IEC 27037 standards for digital evidence handling and NIST Special Publication 800-86. Volatile memory dumps, Sysmon operational EVTX journals, and dropped staging executables have undergone cryptographic SHA-256 verification with zero recorded checksum deviations.
+            <p class="text-xs text-ink-primary leading-relaxed">
+              <strong>Title:</strong> {{ selectedIncident?.title }}
             </p>
+            <p class="text-xs text-ink-secondary leading-relaxed">
+              {{ selectedIncident?.description }}
+            </p>
+            <div class="p-3 rounded bg-surface-secondary border border-line text-xs">
+              <strong class="text-ink-primary">Root Cause Hypothesis:</strong>
+              <span class="text-ink-secondary ml-1">{{ selectedIncident?.rootCauseHypothesis || 'Simulated multi-stage endpoint intrusion chain.' }}</span>
+            </div>
+          </section>
+
+          <section class="space-y-3">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Affected Host Profile
+            </h2>
+            <div class="argus-panel-secondary p-3.5 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
+              <div>
+                <span class="text-[10.5px] font-sans text-ink-secondary block">Hostname</span>
+                <strong class="text-ink-primary">{{ targetEndpoint?.hostname || selectedIncident?.hostname }}</strong>
+              </div>
+              <div>
+                <span class="text-[10.5px] font-sans text-ink-secondary block">IP Address</span>
+                <span class="text-ink-primary">{{ targetEndpoint?.ipAddress || '10.0.4.15' }}</span>
+              </div>
+              <div>
+                <span class="text-[10.5px] font-sans text-ink-secondary block">Operating System</span>
+                <span class="text-ink-primary font-sans">{{ targetEndpoint?.os || 'Windows 11 Pro' }}</span>
+              </div>
+              <div>
+                <span class="text-[10.5px] font-sans text-ink-secondary block">Active User</span>
+                <span class="text-ink-primary">{{ targetEndpoint?.loggedInUser || 'corp\\j.miller' }}</span>
+              </div>
+              <div>
+                <span class="text-[10.5px] font-sans text-ink-secondary block">Sensor Version</span>
+                <span class="text-ink-primary">{{ targetEndpoint?.systemInfo?.sysmonVersion || 'Sysmon v15.11' }}</span>
+              </div>
+              <div>
+                <span class="text-[10.5px] font-sans text-ink-secondary block">Agent Status</span>
+                <app-status-badge [status]="targetEndpoint?.agentStatus || 'At Risk'"></app-status-badge>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-2.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Triggered Sigma Detection Rules ({{ selectedIncident?.correlatedRuleIds?.length || 0 }})
+            </h2>
+            <div class="divide-y divide-line-subtle border border-line rounded-md">
+              <div *ngFor="let ruleId of selectedIncident?.correlatedRuleIds" class="p-3 text-xs">
+                <div class="flex items-center justify-between gap-2 mb-0.5">
+                  <span class="font-mono font-semibold text-accent-text">{{ ruleId }} &middot; {{ getRuleTitle(ruleId) }}</span>
+                  <app-severity-badge [severity]="getRuleSeverity(ruleId)"></app-severity-badge>
+                </div>
+                <p class="text-ink-secondary text-[11.5px]">{{ getRuleDescription(ruleId) }}</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="space-y-2.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Forensic Timeline Reconstruction ({{ timeline.length }} Events)
+            </h2>
+            <div class="argus-table-wrap overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr>
+                    <th class="argus-th">Timestamp</th>
+                    <th class="argus-th">Stage</th>
+                    <th class="argus-th">PID</th>
+                    <th class="argus-th">Observed Activity</th>
+                    <th class="argus-th text-right">Severity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let t of timeline" class="argus-tr">
+                    <td class="argus-td font-mono text-[11px] text-accent-text whitespace-nowrap">{{ t.timestamp }}</td>
+                    <td class="argus-td text-xs font-medium text-ink-primary whitespace-nowrap">{{ t.title }}</td>
+                    <td class="argus-td font-mono text-xs text-ink-secondary">{{ t.pid || 'N/A' }}</td>
+                    <td class="argus-td font-mono text-[11px] text-ink-secondary max-w-[180px] sm:max-w-sm truncate">{{ t.description }}</td>
+                    <td class="argus-td text-right"><app-severity-badge [severity]="t.severity"></app-severity-badge></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="space-y-2.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Forensic Artifacts (Simulated Demonstration Records)
+            </h2>
+            <div class="space-y-2">
+              <div *ngFor="let ev of evidenceList" class="p-3 rounded border border-line bg-surface-secondary text-xs font-mono">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <span class="font-semibold text-ink-primary break-words">{{ ev.evidenceId }} &ndash; {{ ev.fileName }}</span>
+                  <app-status-badge [status]="ev.integrityStatus"></app-status-badge>
+                </div>
+                <div class="text-[11px] text-ink-secondary break-all">{{ ev.filePath }} &middot; {{ ev.fileSize }}</div>
+                <div class="text-[11px] text-accent-text break-all mt-1">SHA-512: {{ ev.sha512Hash }}</div>
+              </div>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- TEMPLATE 2: FLEET ENDPOINT HEALTH SUMMARY -->
+        <ng-container *ngIf="selectedTemplate === 'endpoint'">
+          <header class="border-b-2 border-accent pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-base font-bold tracking-wider text-ink-primary">ARGUS</span>
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-medium bg-accent-soft border border-accent-border text-accent-text">
+                  Fleet Endpoint Health Summary
+                </span>
+              </div>
+              <p class="text-xs text-ink-secondary mt-1">Monitored Windows fleet inventory, sensor coverage, and risk posture</p>
+            </div>
+            <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
+              <div>Scope: <strong class="text-ink-primary">{{ selectedEndpointFilter === 'all' ? 'All Fleet Hosts' : getEndpoint(selectedEndpointFilter)?.hostname }}</strong></div>
+              <div>{{ currentDate }}</div>
+            </div>
+          </header>
+
+          <div class="argus-panel-secondary p-4 grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+            <div>
+              <div class="text-[11px] text-ink-secondary">Total Endpoints</div>
+              <div class="text-lg font-semibold font-mono text-ink-primary">{{ state.endpoints().length }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Online</div>
+              <div class="text-lg font-semibold font-mono" style="color: var(--sev-healthy-text);">{{ state.onlineEndpoints() }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">At Risk</div>
+              <div class="text-lg font-semibold font-mono" style="color: var(--sev-critical-text);">{{ atRiskEndpointsCount }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Under Investigation</div>
+              <div class="text-lg font-semibold font-mono" style="color: var(--sev-medium-text);">{{ underInvestigationCount }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Sysmon Coverage</div>
+              <div class="text-lg font-semibold font-mono text-accent-text">100%</div>
+            </div>
+          </div>
+
+          <div class="argus-table-wrap overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr>
+                  <th class="argus-th">Hostname</th>
+                  <th class="argus-th">IP Address</th>
+                  <th class="argus-th">Operating System</th>
+                  <th class="argus-th">Active User</th>
+                  <th class="argus-th text-center">CPU / RAM</th>
+                  <th class="argus-th text-center">Risk</th>
+                  <th class="argus-th text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let ep of filteredEndpoints" class="argus-tr">
+                  <td class="argus-td font-mono text-xs font-semibold text-ink-primary">
+                    {{ ep.hostname }}
+                    <span *ngIf="ep.isIsolated" class="ml-1 text-[10px] font-mono" style="color: var(--sev-critical-text);">[ISOLATED]</span>
+                  </td>
+                  <td class="argus-td font-mono text-xs text-ink-secondary">{{ ep.ipAddress }}</td>
+                  <td class="argus-td text-xs text-ink-secondary">{{ ep.os }}</td>
+                  <td class="argus-td font-mono text-[11px] text-ink-secondary">{{ ep.loggedInUser }}</td>
+                  <td class="argus-td font-mono text-xs text-center text-ink-secondary">{{ ep.cpuUsage }}% / {{ ep.ramUsage }}%</td>
+                  <td class="argus-td font-mono text-xs text-center font-semibold">{{ ep.riskScore }}/100</td>
+                  <td class="argus-td text-right"><app-status-badge [status]="ep.agentStatus"></app-status-badge></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </ng-container>
 
-        <!-- ===================================================================== -->
-        <!-- TEMPLATE 5: EXECUTIVE THREAT POSTURE & SOC BRIEFING                   -->
-        <!-- ===================================================================== -->
-        <ng-container *ngIf="selectedTemplate === 'executive'">
-          <!-- Document Header -->
-          <div class="border-b-2 border-purple-500/80 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <!-- TEMPLATE 3: SIGMA DETECTION PERFORMANCE REPORT -->
+        <ng-container *ngIf="selectedTemplate === 'detection'">
+          <header class="border-b-2 border-accent pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <div class="flex items-center gap-2">
-                <span class="font-mono text-xl font-bold tracking-widest text-slate-100">ARGUS</span>
-                <span class="text-xs uppercase font-semibold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                <span class="font-mono text-base font-bold tracking-wider text-ink-primary">ARGUS</span>
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-medium bg-accent-soft border border-accent-border text-accent-text">
+                  Sigma Detection Performance Report
+                </span>
+              </div>
+              <p class="text-xs text-ink-secondary mt-1">Simulated rule triggers, MITRE ATT&amp;CK coverage, and telemetry log sources</p>
+            </div>
+            <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
+              <div>Active Rules: <strong class="text-ink-primary">{{ state.activeRulesCount() }}</strong></div>
+              <div>{{ currentDate }}</div>
+            </div>
+          </header>
+
+          <div class="argus-panel-secondary p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div>
+              <div class="text-[11px] text-ink-secondary">Total Rules</div>
+              <div class="text-lg font-semibold font-mono text-ink-primary">{{ state.rules().length }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Active</div>
+              <div class="text-lg font-semibold font-mono" style="color: var(--sev-healthy-text);">{{ state.activeRulesCount() }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Simulated Triggers</div>
+              <div class="text-lg font-semibold font-mono text-accent-text">{{ totalRuleTriggers }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Telemetry Mode</div>
+              <div class="text-xs font-mono font-semibold text-ink-primary mt-1">Simulated</div>
+            </div>
+          </div>
+
+          <div class="argus-table-wrap overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr>
+                  <th class="argus-th">Rule ID</th>
+                  <th class="argus-th">Rule Title</th>
+                  <th class="argus-th">MITRE Technique</th>
+                  <th class="argus-th">Log Source</th>
+                  <th class="argus-th text-center">Hits</th>
+                  <th class="argus-th text-right">Severity</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let r of filteredRules" class="argus-tr">
+                  <td class="argus-td font-mono text-xs font-semibold text-accent-text">{{ r.ruleId }}</td>
+                  <td class="argus-td text-xs font-medium text-ink-primary">{{ r.title }}</td>
+                  <td class="argus-td font-mono text-xs text-ink-secondary">{{ r.mitreTechniqueId }} ({{ r.mitreTactic }})</td>
+                  <td class="argus-td font-mono text-[11px] text-ink-secondary">{{ r.logSource }}</td>
+                  <td class="argus-td font-mono text-xs text-center font-semibold">{{ r.triggerCount }}</td>
+                  <td class="argus-td text-right"><app-severity-badge [severity]="r.severity"></app-severity-badge></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+
+        <!-- TEMPLATE 4: DIGITAL FORENSIC EVIDENCE CUSTODY LOG -->
+        <ng-container *ngIf="selectedTemplate === 'evidence'">
+          <header class="border-b-2 border-accent pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-base font-bold tracking-wider text-ink-primary">ARGUS</span>
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-medium bg-accent-soft border border-accent-border text-accent-text">
+                  Digital Forensic Evidence Custody Log
+                </span>
+              </div>
+              <p class="text-xs text-ink-secondary mt-1">Demonstrated digital evidence ledger and SHA-512 integrity records</p>
+            </div>
+            <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
+              <div>Artifacts: <strong class="text-ink-primary">{{ filteredEvidence.length }}</strong></div>
+              <div>{{ currentDate }}</div>
+            </div>
+          </header>
+
+          <div class="space-y-3">
+            <div *ngFor="let ev of filteredEvidence" class="p-4 rounded border border-line bg-surface-secondary text-xs space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-semibold text-accent-text">{{ ev.evidenceId }}</span>
+                  <span class="font-semibold text-ink-primary">{{ ev.fileName }}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10.5px] bg-surface border border-line text-ink-secondary">{{ ev.evidenceType }}</span>
+                </div>
+                <app-status-badge [status]="ev.integrityStatus"></app-status-badge>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px] text-ink-secondary">
+                <div>Host: <span class="text-ink-primary">{{ ev.hostname }}</span></div>
+                <div>Size: <span class="text-ink-primary">{{ ev.fileSize }}</span></div>
+                <div>Collected: <span class="text-ink-primary">{{ ev.collectionTimestamp }}</span></div>
+              </div>
+              <div class="font-mono text-[11px] text-ink-secondary break-all">Path: {{ ev.filePath }}</div>
+              <div class="font-mono text-[11px] text-accent-text break-all">SHA-512 (Demo): {{ ev.sha512Hash }}</div>
+            </div>
+          </div>
+        </ng-container>
+
+        <!-- TEMPLATE 5: EXECUTIVE THREAT BRIEFING -->
+        <ng-container *ngIf="selectedTemplate === 'executive'">
+          <header class="border-b-2 border-accent pb-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-base font-bold tracking-wider text-ink-primary">ARGUS</span>
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-medium bg-accent-soft border border-accent-border text-accent-text">
                   Executive Threat Briefing
                 </span>
               </div>
-              <p class="text-xs text-slate-400 mt-1 font-mono">
-                Executive Security Posture Assessment, Threat Containment Velocity, and Strategic Defense Roadmap
-              </p>
+              <p class="text-xs text-ink-secondary mt-1">Security posture summary, active threat campaigns, and hardening priorities</p>
             </div>
+            <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
+              <div>Audience: <strong class="text-ink-primary">CISO &amp; Review Committee</strong></div>
+              <div>{{ currentDate }}</div>
+            </div>
+          </header>
 
-            <div class="text-right font-mono text-xs text-slate-400">
-              <div>Prepared For: <strong class="text-purple-300">CISO &amp; Academic Committee</strong></div>
-              <div>Fleet Posture: <strong class="text-amber-400">ELEVATED MONITORING</strong></div>
-              <div>Generated: {{ currentDate }}</div>
+          <div class="argus-panel-secondary p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div>
+              <div class="text-[11px] text-ink-secondary">Monitored Hosts</div>
+              <div class="text-xl font-semibold font-mono text-ink-primary">{{ state.totalEndpoints() }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Critical Incidents</div>
+              <div class="text-xl font-semibold font-mono" style="color: var(--sev-critical-text);">{{ state.criticalIncidentsCount() }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Active Sigma Rules</div>
+              <div class="text-xl font-semibold font-mono text-accent-text">{{ state.activeRulesCount() }}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-ink-secondary">Evidence Items</div>
+              <div class="text-xl font-semibold font-mono" style="color: var(--sev-healthy-text);">{{ state.evidence().length }}</div>
             </div>
           </div>
 
-          <!-- 1. Executive Threat Posture KPI Cards -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1">
-              1. Executive Security Metrics &amp; Incident Velocity
+          <section class="space-y-2.5">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Observed Intrusion Campaigns
             </h2>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-[#070b14] border border-slate-800 font-mono text-xs text-center">
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Active Fleet Risk Index</span>
-                <strong class="text-2xl text-amber-400">74<span class="text-xs text-slate-400">/100</span></strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Critical Incidents Contained</span>
-                <strong class="text-2xl text-emerald-400">3 of 3</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Mean Time to Detect (MTTD)</span>
-                <strong class="text-2xl text-sky-400">14<span class="text-xs text-slate-400">s</span></strong>
-              </div>
-              <div>
-                <span class="text-slate-400 text-[10px] font-sans block">Mean Time to Contain (MTTC)</span>
-                <strong class="text-2xl text-emerald-400">4.2<span class="text-xs text-slate-400">m</span></strong>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div *ngFor="let inc of state.incidents()" class="p-3.5 rounded border border-line bg-surface-secondary text-xs space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono font-semibold text-accent-text">{{ inc.incidentNumber }}</span>
+                  <app-severity-badge [severity]="inc.severity"></app-severity-badge>
+                </div>
+                <div class="font-semibold text-ink-primary">{{ inc.title }}</div>
+                <p class="text-[11.5px] text-ink-secondary leading-relaxed">{{ inc.description }}</p>
               </div>
             </div>
-          </div>
+          </section>
 
-          <!-- 2. Executive Threat Analysis -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1">
-              2. Intrusion Campaign Summaries &amp; MITRE Tactics
+          <section class="space-y-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
+              Recommended Hardening Actions
             </h2>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs space-y-2">
-                <div class="text-sky-400 font-bold font-mono">Campaign A: Weaponized Phishing</div>
-                <p class="text-slate-300 leading-relaxed text-[11px]">
-                  Observed weaponized Office document execution spawning obfuscated PowerShell processes and downloading staging binaries to volatile AppData directories.
-                </p>
-                <div class="text-[10px] font-mono text-slate-400">Mapped: T1059.001, T1105, T1071</div>
-              </div>
-
-              <div class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs space-y-2">
-                <div class="text-red-400 font-bold font-mono">Campaign B: LSASS Dumping</div>
-                <p class="text-slate-300 leading-relaxed text-[11px]">
-                  ProcDump execution detected against Domain Controller LSASS memory space attempting to harvest privileged NTLM credentials.
-                </p>
-                <div class="text-[10px] font-mono text-slate-400">Mapped: T1003.001, T1078.002</div>
-              </div>
-
-              <div class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs space-y-2">
-                <div class="text-amber-400 font-bold font-mono">Campaign C: Process Hollowing</div>
-                <p class="text-slate-300 leading-relaxed text-[11px]">
-                  CreateRemoteThread memory injection targeting legitimate Windows service host (svchost.exe) with RWX memory regions.
-                </p>
-                <div class="text-[10px] font-mono text-slate-400">Mapped: T1055.012, T1027</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. Strategic Remediation Plan -->
-          <div class="space-y-3">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-purple-400 border-b border-slate-800 pb-1">
-              3. Strategic Remediation &amp; Hardening Roadmap
-            </h2>
-
-            <div class="p-4 rounded-xl bg-[#070b14] border border-slate-800 text-xs space-y-2 text-slate-300 font-sans leading-relaxed">
-              <div class="flex items-start gap-2">
-                <span class="text-emerald-400 font-bold font-mono">01.</span>
-                <span><strong>Enforce Credential Guard &amp; LSA Protection:</strong> Enable RunAsPPL on all domain controllers and administrative endpoints to prevent LSASS process memory handles.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="text-emerald-400 font-bold font-mono">02.</span>
-                <span><strong>PowerShell Constrained Language Mode:</strong> Mandate Constrained Language Mode via AppLocker/WDAC policy for all standard user workstations.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="text-emerald-400 font-bold font-mono">03.</span>
-                <span><strong>Sigma Continuous Telemetry Ingestion:</strong> Expand Sysmon event coverage to include Event 7 (Image Loaded) and Event 10 (ProcessAccess) across the entire monitored fleet.</span>
-              </div>
-            </div>
-          </div>
+            <ul class="space-y-1.5 text-xs text-ink-secondary list-disc pl-5">
+              <li>Enable LSA Protection (RunAsPPL) and Credential Guard on administrative servers to mitigate LSASS memory dumping.</li>
+              <li>Enforce PowerShell Constrained Language Mode via AppLocker/WDAC on standard Windows 11 endpoints.</li>
+              <li>Expand Sysmon Event 8 and Event 10 monitoring across developer workstations to detect cross-process memory injection early.</li>
+            </ul>
+          </section>
         </ng-container>
 
-        <!-- ===================================================================== -->
-        <!-- COMMON CONCLUSION & FORMAL SIGN-OFF SECTION                          -->
-        <!-- ===================================================================== -->
-        <div class="pt-6 border-t border-slate-800 grid grid-cols-2 gap-8 text-xs font-mono">
+        <!-- Sign-off Footer -->
+        <footer class="pt-5 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono text-ink-secondary">
           <div>
-            <div class="text-slate-400">Forensic Investigation Lead:</div>
-            <div class="text-slate-100 font-bold mt-1">Aarya, Lead Forensic Investigator</div>
-            <div class="text-slate-400 text-[10px]">Department of Computer Science &amp; Cybersecurity</div>
+            <div>Lead Investigator: <strong class="text-ink-primary">Aarya</strong></div>
+            <div class="text-[11px]">ARGUS Endpoint Security &amp; Forensics</div>
           </div>
-          <div class="text-right">
-            <div class="text-slate-400">Platform Verification:</div>
-            <div class="text-emerald-400 font-bold mt-1">ARGUS EDR Engine v2.4.1</div>
-            <div class="text-slate-400 text-[10px]">Cryptographic Academic Demonstration Signature</div>
+          <div class="sm:text-right">
+            <div class="text-ink-primary font-semibold">Simulated Demonstration Dossier</div>
+            <div class="text-[11px]">Generated {{ currentDate }}</div>
           </div>
-        </div>
-      </div>
+        </footer>
+      </article>
     </div>
   `
 })
 export class ReportsComponent implements OnInit {
   route = inject(ActivatedRoute);
   state = inject(SecurityStateService);
+
+  reportTabs: ArgusTabItem[] = [
+    { id: 'investigation', label: 'Incident Investigation', icon: 'git-branch' },
+    { id: 'endpoint', label: 'Fleet Endpoint Health', icon: 'monitor' },
+    { id: 'detection', label: 'Sigma Detection Performance', icon: 'file-code' },
+    { id: 'evidence', label: 'Evidence Custody Log', icon: 'database' },
+    { id: 'executive', label: 'Executive Briefing', icon: 'shield' }
+  ];
 
   selectedTemplate: ReportTemplateType = 'investigation';
   selectedIncidentId = 'inc-001';
@@ -923,10 +634,6 @@ export class ReportsComponent implements OnInit {
     return this.state.endpoints().filter(e => e.agentStatus === 'Under Investigation').length;
   }
 
-  getSuspiciousProcesses(ep: Endpoint): any[] {
-    return (ep.runningProcesses || []).filter(p => p.isSuspicious);
-  }
-
   getRuleTitle(ruleId: string): string {
     const r = this.state.getRuleById(ruleId);
     return r ? r.title : ruleId;
@@ -965,28 +672,25 @@ export class ReportsComponent implements OnInit {
           evidence: this.evidenceList
         };
         break;
-
       case 'endpoint':
         reportData = {
           ...reportData,
-          title: 'ARGUS Fleet Endpoint Security Health Summary',
+          title: 'ARGUS Fleet Endpoint Health Summary',
           scope: this.selectedEndpointFilter,
           endpointsCount: this.filteredEndpoints.length,
           endpoints: this.filteredEndpoints
         };
         break;
-
       case 'detection':
         reportData = {
           ...reportData,
-          title: 'ARGUS Sigma Detection Performance & Rule Hits',
+          title: 'ARGUS Sigma Detection Performance Report',
           severityFilter: this.selectedRuleSeverityFilter,
           totalActiveRules: this.state.activeRulesCount(),
           totalTriggers: this.totalRuleTriggers,
           rules: this.filteredRules
         };
         break;
-
       case 'evidence':
         reportData = {
           ...reportData,
@@ -996,12 +700,10 @@ export class ReportsComponent implements OnInit {
           artifacts: this.filteredEvidence
         };
         break;
-
       case 'executive':
         reportData = {
           ...reportData,
-          title: 'ARGUS Executive Threat Posture & SOC Briefing',
-          fleetRiskIndex: 74,
+          title: 'ARGUS Executive Threat Briefing',
           criticalIncidents: this.state.criticalIncidentsCount(),
           activeEndpoints: this.state.totalEndpoints(),
           incidents: this.state.incidents()
@@ -1016,37 +718,49 @@ export class ReportsComponent implements OnInit {
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
-    this.state.showToast('Report Exported', `${this.selectedTemplate.toUpperCase()} JSON dossier successfully saved.`, 'success');
+    this.state.showToast('Report Exported', `${this.selectedTemplate.toUpperCase()} JSON dossier saved.`, 'success');
   }
 
   exportReportCsv(): void {
     let csvContent = '';
-    let fileName = `ARGUS_${this.selectedTemplate}_${Date.now()}.csv`;
+    const fileName = `ARGUS_${this.selectedTemplate}_${Date.now()}.csv`;
 
     switch (this.selectedTemplate) {
       case 'investigation':
-        csvContent = 'Stage,Time,PID,Observed Activity,Severity\n' + 
-          this.timeline.map(t => `"${t.title}","${t.timestamp}","${t.pid || ''}","${t.description.replace(/"/g, '""')}","${t.severity}"`).join('\n');
+        csvContent =
+          'Stage,Time,PID,Observed Activity,Severity\n' +
+          this.timeline
+            .map(t => `"${t.title}","${t.timestamp}","${t.pid || ''}","${t.description.replace(/"/g, '""')}","${t.severity}"`)
+            .join('\n');
         break;
-
       case 'endpoint':
-        csvContent = 'Hostname,IP Address,OS,Logged-in User,Risk Score,Agent Status,Active Incidents\n' +
-          this.filteredEndpoints.map(e => `"${e.hostname}","${e.ipAddress}","${e.os}","${e.loggedInUser}",${e.riskScore},"${e.agentStatus}",${e.activeIncidentsCount}`).join('\n');
+        csvContent =
+          'Hostname,IP Address,OS,Logged-in User,Risk Score,Agent Status,Active Incidents\n' +
+          this.filteredEndpoints
+            .map(e => `"${e.hostname}","${e.ipAddress}","${e.os}","${e.loggedInUser}",${e.riskScore},"${e.agentStatus}",${e.activeIncidentsCount}`)
+            .join('\n');
         break;
-
       case 'detection':
-        csvContent = 'Rule ID,Title,Severity,MITRE Technique,Log Source,Trigger Count,Status\n' +
-          this.filteredRules.map(r => `"${r.ruleId}","${r.title.replace(/"/g, '""')}","${r.severity}","${r.mitreTechniqueId}","${r.logSource}",${r.triggerCount},"${r.status}"`).join('\n');
+        csvContent =
+          'Rule ID,Title,Severity,MITRE Technique,Log Source,Trigger Count,Status\n' +
+          this.filteredRules
+            .map(r => `"${r.ruleId}","${r.title.replace(/"/g, '""')}","${r.severity}","${r.mitreTechniqueId}","${r.logSource}",${r.triggerCount},"${r.status}"`)
+            .join('\n');
         break;
-
       case 'evidence':
-        csvContent = 'Evidence ID,File Name,Type,Size,Hostname,SHA-256 Digest,Integrity Status\n' +
-          this.filteredEvidence.map(e => `"${e.evidenceId}","${e.fileName}","${e.evidenceType}","${e.fileSize}","${e.hostname}","${e.sha256Hash}","${e.integrityStatus}"`).join('\n');
+        csvContent =
+          'Evidence ID,File Name,Type,Size,Hostname,SHA-512 Digest,Integrity Status\n' +
+          this.filteredEvidence
+            .map(e => `"${e.evidenceId}","${e.fileName}","${e.evidenceType}","${e.fileSize}","${e.hostname}","${e.sha512Hash}","${e.integrityStatus}"`)
+            .join('\n');
         break;
-
       case 'executive':
-        csvContent = 'Incident Number,Title,Severity,Risk Score,Status,Endpoint,Analyst\n' +
-          this.state.incidents().map(i => `"${i.incidentNumber}","${i.title.replace(/"/g, '""')}","${i.severity}",${i.riskScore},"${i.status}","${i.hostname}","${i.analystAssigned}"`).join('\n');
+        csvContent =
+          'Incident Number,Title,Severity,Risk Score,Status,Endpoint,Analyst\n' +
+          this.state
+            .incidents()
+            .map(i => `"${i.incidentNumber}","${i.title.replace(/"/g, '""')}","${i.severity}",${i.riskScore},"${i.status}","${i.hostname}","${i.analystAssigned}"`)
+            .join('\n');
         break;
     }
 
@@ -1059,6 +773,6 @@ export class ReportsComponent implements OnInit {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    this.state.showToast('CSV Exported', `Data exported to ${fileName}.`, 'success');
+    this.state.showToast('CSV Exported', `Exported to ${fileName}.`, 'success');
   }
 }

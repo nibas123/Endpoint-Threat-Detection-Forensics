@@ -69,7 +69,7 @@ The platform is engineered to function like a production EDR/SIEM system with re
 
 ### F. Digital Forensic Evidence & Hashes (`/evidence`)
 * **Artifact Inventory**: Seized EVTX logs, memory dumps (`.dmp`), registry exports (`.reg`), and captured binaries (`.exe`).
-* **Cryptographic SHA-256 Digest**: Verification status with one-click integrity re-calculation.
+* **Cryptographic SHA-512 Digest**: Verification status with one-click integrity re-calculation.
 * *Demonstration Notice*: Transparent disclosure that hashes represent simulated demonstration values.
 
 ### G. Formal Threat & Forensic Reports (`/reports`)

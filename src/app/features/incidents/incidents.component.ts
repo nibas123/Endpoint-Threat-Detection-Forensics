@@ -1,197 +1,172 @@
-import { Component, inject, computed } from '@angular/core';
+import { Component, inject, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SecurityStateService } from '../../core/services/security-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { SecurityIncident, IncidentStatus, SeverityLevel } from '../../core/models/security.models';
+import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
+import { EmptyStateComponent } from '../../shared/components/ui/empty-state.component';
+import { SearchFieldComponent } from '../../shared/components/ui/search-field.component';
+import { IncidentStatus } from '../../core/models/security.models';
+import { formatCompactTimestamp } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-incidents',
   standalone: true,
-  imports: [CommonModule, RouterModule, FormsModule, IconComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    FormsModule,
+    IconComponent,
+    SeverityBadgeComponent,
+    EmptyStateComponent,
+    SearchFieldComponent
+  ],
   template: `
-    <div class="space-y-6">
-      <!-- Header -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
+    <div class="space-y-5">
+      <!-- Page Header -->
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-line">
         <div>
-          <h1 class="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2.5">
-            <app-icon name="alert-triangle" [size]="22" classNames="text-amber-400"></app-icon>
-            Correlated Security Incidents
+          <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
+            Incidents
           </h1>
-          <p class="text-xs text-slate-400 mt-1">
-            Rule-driven automated event correlation, multi-stage attack grouping, and incident investigation dispatch.
+          <p class="text-[13px] text-ink-secondary mt-1">
+            Correlated multi-stage security incidents reconstructed from Windows telemetry and Sigma hits.
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <span class="text-xs text-slate-400 font-mono">
-            Active Threats: <strong class="text-red-400">{{ state.criticalIncidentsCount() }} Critical</strong> / {{ state.activeThreatsCount() }} Total
-          </span>
+        <div class="text-xs font-mono text-ink-secondary">
+          <strong style="color: var(--sev-critical-text);">{{ state.criticalIncidentsCount() }} Critical</strong>
+          <span class="mx-1.5 text-ink-muted">/</span>
+          <span>{{ state.activeThreatsCount() }} Active</span>
         </div>
       </div>
 
-      <!-- Quick Metrics Grid -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Total Incidents</span>
-            <div class="text-xl font-bold font-mono text-slate-100 mt-0.5">{{ totalIncidents() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-slate-800 text-slate-300">
-            <app-icon name="layers" [size]="16"></app-icon>
-          </div>
+      <!-- Compact Summary Strip -->
+      <div class="argus-panel grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Total Incidents</span>
+          <span class="text-sm font-semibold font-mono text-ink-primary tabular-nums">{{ totalIncidents() }}</span>
         </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Under Investigation</span>
-            <div class="text-xl font-bold font-mono text-sky-400 mt-0.5">{{ investigatingCount() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-sky-950/60 text-sky-400 border border-sky-800/40">
-            <app-icon name="search" [size]="16"></app-icon>
-          </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Investigating</span>
+          <span class="text-sm font-semibold font-mono text-accent-text tabular-nums">{{ investigatingCount() }}</span>
         </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">New / Unassigned</span>
-            <div class="text-xl font-bold font-mono text-amber-400 mt-0.5">{{ newCount() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-amber-950/60 text-amber-400 border border-amber-800/40">
-            <app-icon name="alert-circle" [size]="16"></app-icon>
-          </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">New / Triage</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-medium-text);">{{ newCount() }}</span>
         </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Contained &amp; Resolved</span>
-            <div class="text-xl font-bold font-mono text-emerald-400 mt-0.5">{{ resolvedCount() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
-            <app-icon name="shield-check" [size]="16"></app-icon>
-          </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Contained / Resolved</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-healthy-text);">{{ resolvedCount() }}</span>
         </div>
       </div>
 
-      <!-- Filters & Search Toolbar -->
-      <div class="p-4 rounded-xl bg-[#0c1322] border border-[#1b263b] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <!-- Search Input -->
-        <div class="relative flex-1 max-w-sm">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-            <app-icon name="search" [size]="14"></app-icon>
-          </div>
-          <input 
-            type="text" 
-            [(ngModel)]="searchQuery" 
-            placeholder="Search incident number, title, endpoint, or analyst..."
-            class="w-full pl-9 pr-3 py-1.5 bg-[#070b14] border border-[#1e2d47] focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:outline-none">
+      <!-- Filter Toolbar -->
+      <div class="argus-panel p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+        <div class="flex-1 max-w-sm">
+          <app-search-field
+            [value]="searchQuery()"
+            (valueChange)="searchQuery.set($event)"
+            placeholder="Search incident ID, title, endpoint, or analyst...">
+          </app-search-field>
         </div>
 
-        <!-- Filter Dropdowns -->
-        <div class="flex flex-wrap items-center gap-2.5 text-xs">
-          <!-- Status Filter -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Status:</span>
-            <select 
-              [(ngModel)]="statusFilter"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="ALL">All Statuses</option>
-              <option value="New">New</option>
-              <option value="Investigating">Investigating</option>
-              <option value="Contained">Contained</option>
-              <option value="Resolved">Resolved</option>
-              <option value="False Positive">False Positive</option>
-            </select>
-          </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            [ngModel]="statusFilter()"
+            (ngModelChange)="statusFilter.set($event)"
+            aria-label="Filter by incident status"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Status: All</option>
+            <option value="New">New</option>
+            <option value="Investigating">Investigating</option>
+            <option value="Contained">Contained</option>
+            <option value="Resolved">Resolved</option>
+            <option value="False Positive">False Positive</option>
+          </select>
 
-          <!-- Severity Filter -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Severity:</span>
-            <select 
-              [(ngModel)]="severityFilter"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="ALL">All Severities</option>
-              <option value="Critical">Critical</option>
-              <option value="High">High</option>
-              <option value="Medium">Medium</option>
-              <option value="Low">Low</option>
-            </select>
-          </div>
+          <select
+            [ngModel]="severityFilter()"
+            (ngModelChange)="severityFilter.set($event)"
+            aria-label="Filter by severity"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Severity: All</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
 
-          <!-- Sort Filter -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Sort:</span>
-            <select 
-              [(ngModel)]="sortBy"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="riskDesc">Risk Score (High to Low)</option>
-              <option value="timeDesc">Recently Detected</option>
-              <option value="eventsDesc">Correlated Events Count</option>
-            </select>
-          </div>
+          <select
+            [ngModel]="sortBy()"
+            (ngModelChange)="sortBy.set($event)"
+            aria-label="Sort incidents"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="riskDesc">Sort: Risk Score</option>
+            <option value="timeDesc">Sort: Recently Detected</option>
+            <option value="eventsDesc">Sort: Correlated Events</option>
+          </select>
+
+          <button
+            *ngIf="searchQuery() || statusFilter() !== 'ALL' || severityFilter() !== 'ALL'"
+            type="button"
+            (click)="resetFilters()"
+            class="px-2.5 py-1.5 rounded border border-line bg-surface-secondary hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink-primary transition-colors">
+            Reset
+          </button>
         </div>
       </div>
 
-      <!-- Incidents Table -->
-      <div class="rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm overflow-hidden">
+      <!-- Incidents Data Grid -->
+      <div class="argus-table-wrap">
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
+          <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-[#080d17] border-b border-slate-800 text-slate-400 text-[11px] font-semibold tracking-wider">
-                <th class="py-3.5 px-4">Incident ID</th>
-                <th class="py-3.5 px-4">Threat Summary &amp; Root Hypothesis</th>
-                <th class="py-3.5 px-4">Endpoint</th>
-                <th class="py-3.5 px-4">Severity</th>
-                <th class="py-3.5 px-4 text-center">Risk Score</th>
-                <th class="py-3.5 px-4 text-center">Correlated Events</th>
-                <th class="py-3.5 px-4">Observed Time</th>
-                <th class="py-3.5 px-4">Status</th>
-                <th class="py-3.5 px-4 text-right">Actions</th>
+              <tr>
+                <th class="argus-th">Incident ID</th>
+                <th class="argus-th">Incident Title</th>
+                <th class="argus-th">Endpoint</th>
+                <th class="argus-th">Severity</th>
+                <th class="argus-th text-center">Events</th>
+                <th class="argus-th hidden xl:table-cell">First Detected</th>
+                <th class="argus-th">Last Activity</th>
+                <th class="argus-th">Status</th>
+                <th class="argus-th text-right">Action</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/60 font-sans">
-              <tr 
-                *ngFor="let inc of filteredIncidents()" 
+            <tbody>
+              <tr
+                *ngFor="let inc of filteredIncidents()"
                 (click)="openInvestigation(inc.id)"
-                class="hover:bg-slate-800/40 transition-colors cursor-pointer group">
-                <td class="py-3.5 px-4 font-mono font-bold text-sky-400 group-hover:underline">
-                  {{ inc.incidentNumber }}
-                  <span *ngIf="inc.isSimulated" class="ml-1 text-[9px] uppercase px-1 py-0.2 rounded bg-purple-900/50 text-purple-300 border border-purple-700/50">
+                class="argus-tr cursor-pointer">
+                <td class="argus-td font-mono text-xs font-semibold text-accent-text whitespace-nowrap">
+                  <span>{{ inc.incidentNumber }}</span>
+                  <span
+                    *ngIf="inc.isSimulated"
+                    class="ml-1.5 px-1.5 py-0.2 rounded text-[9.5px] font-mono bg-accent-soft border border-accent-border text-accent-text">
                     SIM
                   </span>
                 </td>
-                <td class="py-3.5 px-4 max-w-sm">
-                  <div class="font-semibold text-slate-100 group-hover:text-sky-200 transition-colors">{{ inc.title }}</div>
-                  <div class="text-[11px] text-slate-400 line-clamp-1 mt-0.5">{{ inc.description }}</div>
+                <td class="argus-td min-w-[200px] max-w-[300px]">
+                  <div class="text-xs font-medium text-ink-primary truncate">{{ inc.title }}</div>
+                  <div class="text-[11px] text-ink-secondary truncate mt-0.5">{{ inc.description }}</div>
                 </td>
-                <td class="py-3.5 px-4 font-mono text-slate-300">{{ inc.hostname }}</td>
-                <td class="py-3.5 px-4 font-mono">
-                  <span 
-                    class="px-2 py-0.5 rounded text-[10px] font-semibold"
-                    [ngClass]="inc.severity === 'Critical' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'">
-                    {{ inc.severity }}
-                  </span>
+                <td class="argus-td font-mono text-xs text-ink-primary whitespace-nowrap">{{ inc.hostname }}</td>
+                <td class="argus-td">
+                  <app-severity-badge [severity]="inc.severity"></app-severity-badge>
                 </td>
-                <td class="py-3.5 px-4 text-center font-mono font-bold" [ngClass]="inc.riskScore >= 80 ? 'text-red-400' : 'text-amber-400'">
-                  {{ inc.riskScore }}
+                <td class="argus-td text-center font-mono text-xs font-semibold tabular-nums">
+                  {{ inc.correlatedEventIds.length }}
                 </td>
-                <td class="py-3.5 px-4 text-center font-mono">
-                  <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 text-[11px]">
-                    {{ inc.correlatedEventIds.length }}
-                  </span>
-                </td>
-                <td class="py-3.5 px-4 font-mono text-slate-400 text-[11px] whitespace-nowrap">{{ inc.firstObserved }}</td>
-                <td class="py-3.5 px-4" (click)="$event.stopPropagation()">
-                  <select 
+                <td class="argus-td hidden xl:table-cell font-mono text-[11px] text-ink-secondary whitespace-nowrap" [title]="inc.firstObserved">{{ formatTimestamp(inc.firstObserved) }}</td>
+                <td class="argus-td font-mono text-[11px] text-ink-secondary whitespace-nowrap" [title]="inc.lastObserved">{{ formatTimestamp(inc.lastObserved) }}</td>
+                <td class="argus-td" (click)="$event.stopPropagation()">
+                  <select
                     [ngModel]="inc.status"
                     (ngModelChange)="onStatusChange(inc.id, $event)"
-                    class="bg-[#070b14] border border-[#1e2d47] rounded px-2 py-1 text-[11px] font-semibold text-slate-200 cursor-pointer focus:outline-none"
-                    [ngClass]="{
-                      'text-sky-400 border-sky-500/40': inc.status === 'Investigating',
-                      'text-amber-400 border-amber-500/40': inc.status === 'New',
-                      'text-emerald-400 border-emerald-500/40': inc.status === 'Contained' || inc.status === 'Resolved'
-                    }">
+                    aria-label="Change incident status"
+                    class="argus-input px-2 py-1 text-[11px] font-medium cursor-pointer">
                     <option value="New">New</option>
                     <option value="Investigating">Investigating</option>
                     <option value="Contained">Contained</option>
@@ -199,20 +174,26 @@ import { SecurityIncident, IncidentStatus, SeverityLevel } from '../../core/mode
                     <option value="False Positive">False Positive</option>
                   </select>
                 </td>
-                <td class="py-3.5 px-4 text-right">
-                  <a 
+                <td class="argus-td text-right">
+                  <a
                     [routerLink]="['/investigations', inc.id]"
-                    class="px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/40 text-sky-300 border border-sky-500/30 text-xs font-semibold inline-flex items-center gap-1 transition-colors">
-                    <span>Investigate</span>
+                    (click)="$event.stopPropagation()"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-xs font-medium text-ink-primary transition-colors">
+                    <span>Inspect</span>
                     <app-icon name="chevron-right" [size]="12"></app-icon>
                   </a>
                 </td>
               </tr>
 
               <tr *ngIf="filteredIncidents().length === 0">
-                <td colspan="9" class="py-12 text-center text-slate-400 text-xs">
-                  <app-icon name="shield-check" [size]="24" classNames="mx-auto mb-2 text-emerald-400"></app-icon>
-                  No incidents match the selected query. All systems normal.
+                <td colspan="9">
+                  <app-empty-state
+                    icon="shield-check"
+                    title="No matching incidents"
+                    description="No correlated incidents match the current filters."
+                    actionLabel="Clear filters"
+                    (action)="resetFilters()">
+                  </app-empty-state>
                 </td>
               </tr>
             </tbody>
@@ -226,10 +207,10 @@ export class IncidentsComponent {
   state = inject(SecurityStateService);
   router = inject(Router);
 
-  searchQuery = '';
-  statusFilter = 'ALL';
-  severityFilter = 'ALL';
-  sortBy = 'riskDesc';
+  searchQuery = signal<string>('');
+  statusFilter = signal<string>('ALL');
+  severityFilter = signal<string>('ALL');
+  sortBy = signal<string>('riskDesc');
 
   totalIncidents = computed(() => this.state.incidents().length);
   investigatingCount = computed(() => this.state.incidents().filter(i => i.status === 'Investigating').length);
@@ -238,30 +219,31 @@ export class IncidentsComponent {
 
   filteredIncidents = computed(() => {
     let list = this.state.incidents();
-    const q = this.searchQuery.toLowerCase().trim();
+    const q = this.searchQuery().toLowerCase().trim();
 
     if (q) {
-      list = list.filter(i => 
-        i.title.toLowerCase().includes(q) ||
-        i.incidentNumber.toLowerCase().includes(q) ||
-        i.hostname.toLowerCase().includes(q) ||
-        i.analystAssigned.toLowerCase().includes(q) ||
-        i.description.toLowerCase().includes(q)
+      list = list.filter(
+        i =>
+          i.title.toLowerCase().includes(q) ||
+          i.incidentNumber.toLowerCase().includes(q) ||
+          i.hostname.toLowerCase().includes(q) ||
+          i.analystAssigned.toLowerCase().includes(q) ||
+          i.description.toLowerCase().includes(q)
       );
     }
 
-    if (this.statusFilter !== 'ALL') {
-      list = list.filter(i => i.status === this.statusFilter);
+    if (this.statusFilter() !== 'ALL') {
+      list = list.filter(i => i.status === this.statusFilter());
     }
 
-    if (this.severityFilter !== 'ALL') {
-      list = list.filter(i => i.severity === this.severityFilter);
+    if (this.severityFilter() !== 'ALL') {
+      list = list.filter(i => i.severity === this.severityFilter());
     }
 
-    // Sort
+    const s = this.sortBy();
     list = [...list].sort((a, b) => {
-      if (this.sortBy === 'riskDesc') return b.riskScore - a.riskScore;
-      if (this.sortBy === 'eventsDesc') return b.correlatedEventIds.length - a.correlatedEventIds.length;
+      if (s === 'riskDesc') return b.riskScore - a.riskScore;
+      if (s === 'eventsDesc') return b.correlatedEventIds.length - a.correlatedEventIds.length;
       return b.firstObserved.localeCompare(a.firstObserved);
     });
 
@@ -275,4 +257,12 @@ export class IncidentsComponent {
   onStatusChange(incidentId: string, newStatus: IncidentStatus): void {
     this.state.updateIncidentStatus(incidentId, newStatus);
   }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.statusFilter.set('ALL');
+    this.severityFilter.set('ALL');
+  }
+
+  formatTimestamp = formatCompactTimestamp;
 }

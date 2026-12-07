@@ -162,8 +162,8 @@ export interface ForensicEvidence {
   fileName: string;
   filePath: string;
   collectionTimestamp: string;
-  sha256Hash: string;
-  integrityStatus: 'Verified (SHA-256 Match)' | 'Integrity Check Pending' | 'Tampered';
+  sha512Hash: string;
+  integrityStatus: 'Verified (SHA-512 Match)' | 'Integrity Check Pending' | 'Tampered';
   collectionSource: string;
   fileSize: string;
   isSimulatedDemoValue: boolean;

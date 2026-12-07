@@ -1,460 +1,463 @@
-import { Component, inject, OnInit, AfterViewInit, OnDestroy, ElementRef, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, AfterViewInit, OnDestroy, ElementRef, ViewChild, effect, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router } from '@angular/router';
 import * as echarts from 'echarts';
 import { SecurityStateService } from '../../core/services/security-state.service';
+import { ThemeService } from '../../core/services/theme.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { SeverityLevel } from '../../core/models/security.models';
+import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
+import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
+import { LoadingSkeletonComponent } from '../../shared/components/ui/loading-skeleton.component';
+import { formatOsShort } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-overview',
   standalone: true,
-  imports: [CommonModule, RouterModule, IconComponent],
+  imports: [CommonModule, RouterModule, IconComponent, SeverityBadgeComponent, StatusBadgeComponent, LoadingSkeletonComponent],
   template: `
     <div class="space-y-6">
-      <!-- Page Header & Quick Status -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
+      <!-- A. Compact Header Section -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-line">
         <div>
-          <h1 class="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2.5">
-            <app-icon name="layout-grid" [size]="22" classNames="text-sky-400"></app-icon>
-            Security Operations Center (SOC) Overview
+          <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
+            Overview
           </h1>
-          <p class="text-xs text-slate-400 mt-1">
-            Real-time Windows endpoint threat detection, Sigma rule evaluations, and forensic correlation telemetry.
+          <p class="text-[13px] text-ink-secondary mt-1">
+            Windows endpoint monitoring, Sigma detection activity, and correlated forensic telemetry.
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <button 
-            (click)="refreshTelemetry()" 
-            class="px-3 py-1.5 rounded-lg bg-[#0e1626] hover:bg-[#152238] border border-[#1e2d47] text-slate-200 text-xs font-medium flex items-center gap-2 transition-colors">
-            <app-icon name="refresh-cw" [size]="13" [classNames]="isRefreshing ? 'animate-spin text-sky-400' : 'text-slate-400'"></app-icon>
-            <span>Refresh State</span>
-          </button>
-          <a 
-            routerLink="/incidents" 
-            class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors">
-            <app-icon name="alert-triangle" [size]="14"></app-icon>
-            <span>Active Incidents ({{ state.criticalIncidentsCount() }})</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- A. Summary Cards Grid (6 Metric Cards as Required) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        <!-- 1. Total Endpoints -->
-        <div class="p-4 rounded-xl bg-[#0d1424] border border-[#1b263b] shadow-sm hover:border-slate-600/50 transition-all">
-          <div class="flex items-center justify-between text-slate-400">
-            <span class="text-xs font-medium">Total Endpoints</span>
-            <div class="p-1.5 rounded-lg bg-slate-800 text-slate-300">
-              <app-icon name="monitor" [size]="15"></app-icon>
-            </div>
-          </div>
-          <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-2xl font-bold font-mono text-slate-100">{{ state.totalEndpoints() }}</span>
-            <span class="text-[11px] text-emerald-400 font-medium flex items-center">100% agent</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Monitored Windows hosts</p>
-        </div>
-
-        <!-- 2. Online Endpoints -->
-        <div class="p-4 rounded-xl bg-[#0d1424] border border-[#1b263b] shadow-sm hover:border-slate-600/50 transition-all">
-          <div class="flex items-center justify-between text-slate-400">
-            <span class="text-xs font-medium">Online Endpoints</span>
-            <div class="p-1.5 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
-              <app-icon name="shield-check" [size]="15"></app-icon>
-            </div>
-          </div>
-          <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-2xl font-bold font-mono text-emerald-400">{{ state.onlineEndpoints() }}</span>
-            <span class="text-[11px] text-emerald-400 font-medium">87.5% healthy</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Heartbeat within 60s</p>
-        </div>
-
-        <!-- 3. Active Threats -->
-        <div class="p-4 rounded-xl bg-[#0d1424] border border-[#1b263b] shadow-sm hover:border-slate-600/50 transition-all">
-          <div class="flex items-center justify-between text-slate-400">
-            <span class="text-xs font-medium">Active Threats</span>
-            <div class="p-1.5 rounded-lg bg-amber-950/60 text-amber-400 border border-amber-800/40">
-              <app-icon name="alert-triangle" [size]="15"></app-icon>
-            </div>
-          </div>
-          <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-2xl font-bold font-mono text-amber-400">08</span>
-            <span class="text-[11px] text-amber-400 font-medium">+2 this hour</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Requiring SOC triage</p>
-        </div>
-
-        <!-- 4. Critical Incidents -->
-        <div class="p-4 rounded-xl bg-[#0d1424] border border-[#1b263b] shadow-sm hover:border-slate-600/50 transition-all">
-          <div class="flex items-center justify-between text-slate-400">
-            <span class="text-xs font-medium">Critical Incidents</span>
-            <div class="p-1.5 rounded-lg bg-red-950/60 text-red-400 border border-red-800/40">
-              <app-icon name="shield-alert" [size]="15"></app-icon>
-            </div>
-          </div>
-          <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-2xl font-bold font-mono text-red-400">
-              {{ state.criticalIncidentsCount() < 10 ? '0' + state.criticalIncidentsCount() : state.criticalIncidentsCount() }}
-            </span>
-            <span class="text-[11px] text-red-400 font-medium">Immediate</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Correlated intrusion chains</p>
-        </div>
-
-        <!-- 5. Events Collected Today -->
-        <div class="p-4 rounded-xl bg-[#0d1424] border border-[#1b263b] shadow-sm hover:border-slate-600/50 transition-all">
-          <div class="flex items-center justify-between text-slate-400">
-            <span class="text-xs font-medium">Events Today</span>
-            <div class="p-1.5 rounded-lg bg-sky-950/60 text-sky-400 border border-sky-800/40">
-              <app-icon name="terminal" [size]="15"></app-icon>
-            </div>
-          </div>
-          <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-2xl font-bold font-mono text-slate-100">
-              {{ state.eventsCollectedToday() | number }}
-            </span>
-            <span class="text-[11px] text-sky-400 font-medium">Sysmon 15</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">Windows telemetry logs</p>
-        </div>
-
-        <!-- 6. Detection Rules Active -->
-        <div class="p-4 rounded-xl bg-[#0d1424] border border-[#1b263b] shadow-sm hover:border-slate-600/50 transition-all">
-          <div class="flex items-center justify-between text-slate-400">
-            <span class="text-xs font-medium">Sigma Rules Active</span>
-            <div class="p-1.5 rounded-lg bg-sky-950/60 text-sky-400 border border-sky-800/40">
-              <app-icon name="file-code" [size]="15"></app-icon>
-            </div>
-          </div>
-          <div class="mt-2 flex items-baseline justify-between">
-            <span class="text-2xl font-bold font-mono text-sky-300">42</span>
-            <span class="text-[11px] text-emerald-400 font-medium">100% loaded</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-1">MITRE ATT&amp;CK mapped</p>
-        </div>
-      </div>
-
-      <!-- B. Interactive Threat Activity Chart (Apache ECharts) -->
-      <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-sm font-semibold text-slate-100 tracking-wide flex items-center gap-2">
-              <app-icon name="activity" [size]="16" classNames="text-sky-400"></app-icon>
-              Threat Detection &amp; Severity Distribution Timeline
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">
-              Correlated telemetry alert volumes across severity tiers evaluated by the Sigma engine.
-            </p>
+        <div class="flex flex-wrap items-center gap-2.5 text-xs">
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface border border-line text-[11px] text-ink-secondary">
+            <span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--sev-healthy-dot);"></span>
+            <span class="text-ink-primary font-medium">Monitoring active</span>
+            <span class="text-ink-muted">&middot;</span>
+            <span class="font-mono text-ink-secondary tabular-nums">Updated {{ lastUpdated() }}</span>
           </div>
 
-          <!-- Time Range Filter Tabs -->
-          <div class="flex items-center bg-[#070b14] p-1 rounded-lg border border-[#1a2538] text-xs">
-            <button 
-              *ngFor="let tf of ['Last 24 Hours', 'Last 7 Days', 'Last 30 Days']"
+          <!-- Global Timeframe Selector -->
+          <div class="inline-flex flex-wrap items-center p-0.5 rounded-md bg-surface-secondary border border-line" role="group" aria-label="Telemetry timeframe">
+            <button
+              *ngFor="let tf of timeframes"
+              type="button"
               (click)="setTimeframe(tf)"
-              [class.bg-sky-600]="selectedTimeframe === tf"
-              [class.text-white]="selectedTimeframe === tf"
-              [class.font-semibold]="selectedTimeframe === tf"
-              [class.text-slate-300]="selectedTimeframe !== tf"
-              class="px-2.5 py-1 rounded-md transition-all hover:text-white">
+              [attr.aria-pressed]="selectedTimeframe() === tf"
+              class="px-2.5 py-1.5 sm:py-1 rounded text-[11px] font-medium transition-colors duration-150"
+              [ngClass]="
+                selectedTimeframe() === tf
+                  ? 'bg-surface text-ink-primary border border-line shadow-sm'
+                  : 'text-ink-secondary hover:text-ink-primary border border-transparent'
+              ">
               {{ tf }}
             </button>
           </div>
-        </div>
 
-        <!-- ECharts DOM Container -->
-        <div #threatChartContainer class="w-full h-72"></div>
+          <button
+            type="button"
+            (click)="refreshTelemetry()"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors min-h-[34px] sm:min-h-0">
+            <app-icon name="refresh-cw" [size]="13" [classNames]="isRefreshing() ? 'animate-spin text-accent' : 'text-ink-secondary'"></app-icon>
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Two Column Layout: Endpoint Health & MITRE ATT&CK Activity -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- C. Endpoint Health Status & Monitored Hosts (7 cols) -->
-        <div class="lg:col-span-7 p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm flex flex-col justify-between">
+      <!-- B. Compact Security Posture Strip -->
+      <section aria-label="Security posture summary" class="argus-panel">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-line">
+          <a routerLink="/endpoints" class="px-4 py-3 hover:bg-surface-hover transition-colors block">
+            <div class="text-[11px] font-medium text-ink-secondary">Total Endpoints</div>
+            <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-lg font-semibold font-mono text-ink-primary tabular-nums">{{ state.totalEndpoints() }}</span>
+              <span class="text-[11px] font-mono text-ink-secondary">100% agent</span>
+            </div>
+          </a>
+
+          <a routerLink="/endpoints" class="px-4 py-3 hover:bg-surface-hover transition-colors block">
+            <div class="text-[11px] font-medium text-ink-secondary">Online Endpoints</div>
+            <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-lg font-semibold font-mono tabular-nums" style="color: var(--sev-healthy-text);">{{ state.onlineEndpoints() }}</span>
+              <span class="text-[11px] font-mono text-ink-secondary tabular-nums">{{ onlinePercent() }}%</span>
+            </div>
+          </a>
+
+          <a routerLink="/incidents" class="px-4 py-3 hover:bg-surface-hover transition-colors block">
+            <div class="text-[11px] font-medium text-ink-secondary">Active Threats</div>
+            <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-lg font-semibold font-mono tabular-nums" style="color: var(--sev-high-text);">{{ formatCount(state.activeThreatsCount()) }}</span>
+              <span class="text-[11px] text-ink-secondary">{{ state.incidents().length }} cases</span>
+            </div>
+          </a>
+
+          <a routerLink="/incidents" class="px-4 py-3 hover:bg-surface-hover transition-colors block">
+            <div class="text-[11px] font-medium text-ink-secondary">Critical Incidents</div>
+            <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-lg font-semibold font-mono tabular-nums" style="color: var(--sev-critical-text);">{{ formatCount(state.criticalIncidentsCount()) }}</span>
+              <span class="text-[11px] text-ink-secondary">Immediate</span>
+            </div>
+          </a>
+
+          <a routerLink="/events" class="px-4 py-3 hover:bg-surface-hover transition-colors block">
+            <div class="text-[11px] font-medium text-ink-secondary">Events Collected</div>
+            <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-lg font-semibold font-mono text-ink-primary tabular-nums">{{ state.eventsCollectedToday() | number }}</span>
+              <span class="text-[11px] font-mono text-ink-secondary">{{ state.events().length }} indexed</span>
+            </div>
+          </a>
+
+          <a routerLink="/rules" class="px-4 py-3 hover:bg-surface-hover transition-colors block">
+            <div class="text-[11px] font-medium text-ink-secondary">Active Sigma Rules</div>
+            <div class="mt-1 flex items-baseline justify-between gap-2">
+              <span class="text-lg font-semibold font-mono text-accent-text tabular-nums">{{ formatCount(state.activeRulesCount()) }}</span>
+              <span class="text-[11px] text-ink-secondary">of {{ state.rules().length }}</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- C. Threat Activity Visualization -->
+      <section class="argus-panel p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
           <div>
-            <div class="flex items-center justify-between mb-3">
-              <div>
-                <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                  <app-icon name="monitor" [size]="16" classNames="text-sky-400"></app-icon>
-                  Monitored Windows Endpoints Status
-                </h2>
-                <p class="text-xs text-slate-400 mt-0.5">Top prioritized endpoints by computed threat risk score.</p>
+            <h2 class="text-sm font-semibold text-ink-primary">Threat Activity</h2>
+            <p class="text-xs text-ink-secondary mt-0.5">
+              Simulated Sigma-evaluated alert distribution across severity levels ({{ selectedTimeframe() }}).
+            </p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] text-ink-secondary font-mono">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full" style="background-color: var(--sev-critical-dot);"></span>Critical
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full" style="background-color: var(--sev-high-dot);"></span>High
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full" style="background-color: var(--sev-medium-dot);"></span>Medium
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full" style="background-color: var(--sev-low-dot);"></span>Low
+            </span>
+          </div>
+        </div>
+
+        <div #threatChartContainer class="w-full h-64"></div>
+      </section>
+
+      <!-- D & F. Endpoint Health + MITRE ATT&CK Activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- D. Endpoint Health (7 cols) -->
+        <section class="lg:col-span-7 argus-panel overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-ink-primary">Endpoint Health</h2>
+              <p class="text-xs text-ink-secondary mt-0.5">Windows hosts prioritized by risk score</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="hidden sm:flex items-center gap-2 text-[11px] font-mono text-ink-secondary">
+                <span>Online <strong class="text-ink-primary">{{ state.onlineEndpoints() }}</strong></span>
+                <span>&middot;</span>
+                <span>At Risk <strong style="color: var(--sev-critical-text);">{{ atRiskCount() }}</strong></span>
+                <span>&middot;</span>
+                <span>Investigating <strong style="color: var(--sev-medium-text);">{{ investigatingHostsCount() }}</strong></span>
+                <span>&middot;</span>
+                <span>Offline <strong class="text-ink-primary">{{ offlineHostsCount() }}</strong></span>
               </div>
-              <a routerLink="/endpoints" class="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1">
-                <span>View all {{ state.totalEndpoints() }}</span>
-                <app-icon name="chevron-right" [size]="14"></app-icon>
+              <a routerLink="/endpoints" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                <span>All {{ state.totalEndpoints() }}</span>
+                <app-icon name="chevron-right" [size]="13"></app-icon>
               </a>
             </div>
+          </div>
 
-            <!-- Endpoint Status Summary Badges -->
-            <div class="grid grid-cols-4 gap-2 mb-4">
-              <div class="p-2 rounded-lg bg-emerald-950/30 border border-emerald-900/40 text-center">
-                <span class="text-[10px] text-emerald-400 uppercase font-semibold">Online</span>
-                <div class="text-base font-bold font-mono text-emerald-300">{{ state.onlineEndpoints() }}</div>
-              </div>
-              <div class="p-2 rounded-lg bg-red-950/30 border border-red-900/40 text-center">
-                <span class="text-[10px] text-red-400 uppercase font-semibold">At Risk</span>
-                <div class="text-base font-bold font-mono text-red-300">01</div>
-              </div>
-              <div class="p-2 rounded-lg bg-amber-950/30 border border-amber-900/40 text-center">
-                <span class="text-[10px] text-amber-400 uppercase font-semibold">Under Investigation</span>
-                <div class="text-base font-bold font-mono text-amber-300">01</div>
-              </div>
-              <div class="p-2 rounded-lg bg-slate-900/50 border border-slate-800 text-center">
-                <span class="text-[10px] text-slate-400 uppercase font-semibold">Offline</span>
-                <div class="text-base font-bold font-mono text-slate-300">{{ state.totalEndpoints() - state.onlineEndpoints() - 2 }}</div>
-              </div>
-            </div>
-
-            <!-- Mini Endpoint Table -->
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
+          <div class="overflow-x-auto flex-1">
+            <app-loading-skeleton *ngIf="isRefreshing(); else endpointHealthTable" variant="table" [rows]="5"></app-loading-skeleton>
+            <ng-template #endpointHealthTable>
+              <table class="w-full text-left border-collapse">
                 <thead>
-                  <tr class="border-b border-slate-800 text-slate-400 text-[11px] font-semibold tracking-wider">
-                    <th class="pb-2.5">Hostname</th>
-                    <th class="pb-2.5">IP Address</th>
-                    <th class="pb-2.5">Operating System</th>
-                    <th class="pb-2.5 text-center">Risk Score</th>
-                    <th class="pb-2.5 text-right">Agent Status</th>
+                  <tr>
+                    <th class="argus-th">Hostname</th>
+                    <th class="argus-th">OS</th>
+                    <th class="argus-th">IP</th>
+                    <th class="argus-th text-center">Risk</th>
+                    <th class="argus-th hidden xl:table-cell">Heartbeat</th>
+                    <th class="argus-th text-right">Status</th>
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800/60 font-mono">
-                  <tr 
-                    *ngFor="let ep of state.endpoints().slice(0, 5)" 
+                <tbody>
+                  <tr
+                    *ngFor="let ep of topEndpoints()"
                     (click)="navigateToEndpoint(ep.id)"
-                    class="hover:bg-slate-800/40 transition-colors cursor-pointer group">
-                    <td class="py-2.5 font-semibold text-slate-200 group-hover:text-sky-300 flex items-center gap-2">
-                      <span 
-                        class="w-1.5 h-1.5 rounded-full" 
-                        [ngClass]="ep.agentStatus === 'Online' ? 'bg-emerald-400' : (ep.agentStatus === 'At Risk' ? 'bg-red-400' : 'bg-amber-400')">
-                      </span>
+                    class="argus-tr cursor-pointer">
+                    <td class="argus-td font-mono text-xs font-semibold text-ink-primary whitespace-nowrap">
                       {{ ep.hostname }}
                     </td>
-                    <td class="py-2.5 text-slate-400">{{ ep.ipAddress }}</td>
-                    <td class="py-2.5 text-slate-300 font-sans truncate max-w-[150px]">{{ ep.os }}</td>
-                    <td class="py-2.5 text-center">
-                      <span 
-                        class="px-2 py-0.5 rounded text-[11px] font-bold"
-                        [ngClass]="ep.riskScore >= 80 ? 'bg-red-500/20 text-red-300 border border-red-500/30' : (ep.riskScore >= 50 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-300')">
-                        {{ ep.riskScore }}
-                      </span>
+                    <td class="argus-td text-xs text-ink-secondary whitespace-nowrap" [title]="ep.os">{{ formatOsShort(ep.os) }}</td>
+                    <td class="argus-td font-mono text-xs text-ink-secondary whitespace-nowrap">{{ ep.ipAddress }}</td>
+                    <td class="argus-td text-center font-mono text-xs font-semibold tabular-nums" [style.color]="riskColor(ep.riskScore)">
+                      {{ ep.riskScore }}
                     </td>
-                    <td class="py-2.5 text-right">
-                      <span 
-                        class="px-2 py-0.5 rounded text-[10px] font-sans font-semibold"
-                        [ngClass]="{
-                          'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20': ep.agentStatus === 'Online',
-                          'bg-red-500/10 text-red-400 border border-red-500/20': ep.agentStatus === 'At Risk',
-                          'bg-amber-500/10 text-amber-400 border border-amber-500/20': ep.agentStatus === 'Under Investigation',
-                          'bg-slate-800 text-slate-400': ep.agentStatus === 'Offline'
-                        }">
-                        {{ ep.agentStatus }}
-                      </span>
+                    <td class="argus-td hidden xl:table-cell font-mono text-[11px] text-ink-secondary whitespace-nowrap">{{ ep.lastHeartbeat }}</td>
+                    <td class="argus-td text-right">
+                      <app-status-badge [status]="ep.agentStatus"></app-status-badge>
                     </td>
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </ng-template>
           </div>
-        </div>
+        </section>
 
-        <!-- E. MITRE ATT&CK Activity Visualization (5 cols) -->
-        <div class="lg:col-span-5 p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <app-icon name="shield" [size]="16" classNames="text-sky-400"></app-icon>
-                MITRE ATT&amp;CK Technique Hits
-              </h2>
-              <span class="text-[11px] text-slate-400">Tactics v14.1</span>
+        <!-- F. MITRE ATT&CK Activity (5 cols) -->
+        <section class="lg:col-span-5 argus-panel overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-ink-primary">MITRE ATT&amp;CK Activity</h2>
+              <p class="text-xs text-ink-secondary mt-0.5">Frequently matched adversary techniques</p>
             </div>
-            <p class="text-xs text-slate-400 mb-4">Frequency of attack techniques detected by active Sigma rules.</p>
+            <span class="text-[11px] font-mono text-ink-muted">v14.1</span>
+          </div>
 
-            <div class="space-y-3">
-              <div 
-                *ngFor="let tech of mitreTechniques" 
-                (click)="filterByTechnique(tech.id)"
-                class="p-2.5 rounded-lg bg-[#080d17] border border-[#1a2538] hover:border-sky-500/40 transition-all cursor-pointer group">
-                <div class="flex items-center justify-between text-xs mb-1.5">
-                  <div class="flex items-center gap-2">
-                    <span class="font-mono font-semibold text-sky-400 bg-sky-950/60 px-1.5 py-0.5 rounded border border-sky-800/40 text-[11px]">
-                      {{ tech.id }}
-                    </span>
-                    <span class="text-slate-200 group-hover:text-sky-200 font-medium">{{ tech.name }}</span>
-                  </div>
-                  <span class="font-mono text-slate-300 font-bold text-xs">{{ tech.hits }} detections</span>
+          <div class="divide-y divide-line-subtle flex-1">
+            <button
+              *ngFor="let tech of mitreTechniques()"
+              type="button"
+              (click)="filterByTechnique(tech.id)"
+              class="w-full px-4 py-3 text-left hover:bg-surface-hover transition-colors flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2 w-full">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-surface-secondary border border-line text-accent-text shrink-0">
+                    {{ tech.id }}
+                  </span>
+                  <span class="text-xs font-medium text-ink-primary truncate">{{ tech.name }}</span>
                 </div>
-                
-                <!-- Progress bar indicating proportion -->
-                <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                  <div 
-                    class="h-1.5 rounded-full transition-all duration-500"
-                    [ngClass]="tech.color"
-                    [style.width.%]="tech.percentage">
-                  </div>
-                </div>
-                <div class="mt-1 flex justify-between text-[10px] text-slate-300">
-                  <span>{{ tech.tactic }}</span>
-                  <span class="group-hover:text-slate-300 transition-colors">Click to inspect Sigma rules &rarr;</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-mono text-xs font-semibold text-ink-primary tabular-nums">{{ tech.hits }}</span>
+                  <app-severity-badge [severity]="tech.severity" [showDot]="false"></app-severity-badge>
                 </div>
               </div>
-            </div>
+
+              <div class="flex items-center justify-between gap-3 w-full">
+                <div class="flex-1 h-1 rounded-full bg-surface-secondary overflow-hidden">
+                  <div
+                    class="h-full rounded-full transition-all duration-300"
+                    [style.width.%]="tech.percentage"
+                    [style.backgroundColor]="techBarColor(tech.severity)">
+                  </div>
+                </div>
+                <span class="text-[10.5px] text-ink-secondary shrink-0">{{ tech.tactic }}</span>
+              </div>
+            </button>
           </div>
-        </div>
+        </section>
       </div>
 
-      <!-- D. Recent Security Incidents & Correlated Chains -->
-      <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-        <div class="flex items-center justify-between mb-4">
+      <!-- E. Recent Correlated Incidents -->
+      <section class="argus-panel overflow-hidden">
+        <div class="px-4 py-3 border-b border-line flex items-center justify-between">
           <div>
-            <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <app-icon name="alert-triangle" [size]="16" classNames="text-amber-400"></app-icon>
-              Correlated Security Incidents
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">Security incidents reconstructed from correlated Sysmon events.</p>
+            <h2 class="text-sm font-semibold text-ink-primary">Recent Incidents</h2>
+            <p class="text-xs text-ink-secondary mt-0.5">Multi-stage threat chains reconstructed from correlated Windows events</p>
           </div>
-          <a routerLink="/incidents" class="text-xs text-sky-400 hover:text-sky-300 font-medium flex items-center gap-1">
-            <span>View all incidents</span>
-            <app-icon name="chevron-right" [size]="14"></app-icon>
+          <a routerLink="/incidents" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+            <span>All incidents</span>
+            <app-icon name="chevron-right" [size]="13"></app-icon>
           </a>
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
+          <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="border-b border-slate-800 text-slate-400 text-[11px] font-semibold tracking-wider">
-                <th class="pb-3">Incident ID</th>
-                <th class="pb-3">Incident Title &amp; Root Hypothesis</th>
-                <th class="pb-3">Endpoint</th>
-                <th class="pb-3">Severity</th>
-                <th class="pb-3">Correlated Events</th>
-                <th class="pb-3">Detection Time</th>
-                <th class="pb-3 text-right">Investigation Status</th>
+              <tr>
+                <th class="argus-th">Incident ID</th>
+                <th class="argus-th">Title</th>
+                <th class="argus-th">Endpoint</th>
+                <th class="argus-th">Severity</th>
+                <th class="argus-th text-center">Correlated Events</th>
+                <th class="argus-th">Detection Time</th>
+                <th class="argus-th text-right">Status</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/60 font-sans">
-              <tr 
-                *ngFor="let inc of state.incidents().slice(0, 4)" 
+            <tbody>
+              <tr
+                *ngFor="let inc of state.incidents().slice(0, 5)"
                 [routerLink]="['/investigations', inc.id]"
-                class="hover:bg-slate-800/40 transition-colors cursor-pointer group">
-                <td class="py-3 font-mono font-bold text-sky-400 group-hover:underline">
+                class="argus-tr cursor-pointer">
+                <td class="argus-td font-mono text-xs font-semibold text-accent-text whitespace-nowrap">
                   {{ inc.incidentNumber }}
                 </td>
-                <td class="py-3 max-w-md">
-                  <div class="font-semibold text-slate-100 group-hover:text-sky-200 transition-colors">{{ inc.title }}</div>
-                  <div class="text-[11px] text-slate-400 line-clamp-1 mt-0.5">{{ inc.description }}</div>
+                <td class="argus-td max-w-[260px]">
+                  <div class="text-xs font-medium text-ink-primary truncate">{{ inc.title }}</div>
+                  <div class="text-[11px] text-ink-secondary truncate mt-0.5">{{ inc.description }}</div>
                 </td>
-                <td class="py-3 font-mono text-slate-300">{{ inc.hostname }}</td>
-                <td class="py-3">
-                  <span 
-                    class="px-2 py-0.5 rounded text-[11px] font-semibold font-mono"
-                    [ngClass]="inc.severity === 'Critical' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'">
-                    {{ inc.severity }}
-                  </span>
+                <td class="argus-td font-mono text-xs text-ink-primary whitespace-nowrap">{{ inc.hostname }}</td>
+                <td class="argus-td">
+                  <app-severity-badge [severity]="inc.severity"></app-severity-badge>
                 </td>
-                <td class="py-3 font-mono text-slate-300">
-                  <span class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700/60">
-                    {{ inc.correlatedEventIds.length }} events
-                  </span>
+                <td class="argus-td text-center font-mono text-xs font-semibold tabular-nums">
+                  {{ inc.correlatedEventIds.length }}
                 </td>
-                <td class="py-3 text-slate-400 font-mono text-[11px]">{{ inc.firstObserved }}</td>
-                <td class="py-3 text-right">
-                  <span 
-                    class="px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                    [ngClass]="{
-                      'bg-sky-500/10 text-sky-400 border border-sky-500/20': inc.status === 'Investigating',
-                      'bg-amber-500/10 text-amber-400 border border-amber-500/20': inc.status === 'New',
-                      'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20': inc.status === 'Contained' || inc.status === 'Resolved'
-                    }">
-                    {{ inc.status }}
-                  </span>
+                <td class="argus-td font-mono text-[11px] text-ink-secondary max-w-[125px] truncate">{{ inc.firstObserved }}</td>
+                <td class="argus-td text-right">
+                  <app-status-badge [status]="inc.status"></app-status-badge>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      <!-- F. Additional Telemetry Stream & Top Triggered Sigma Rules -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Recent Raw Telemetry Events -->
-        <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <app-icon name="terminal" [size]="16" classNames="text-sky-400"></app-icon>
-              Live Telemetry Feed (Sysmon)
-            </h2>
-            <a routerLink="/events" class="text-xs text-sky-400 hover:text-sky-300 font-medium">Explore all &rarr;</a>
+      <!-- G. Recent Security Events & Frequently Triggered Rules -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Recent Security Events (7 cols) -->
+        <section class="lg:col-span-7 argus-panel overflow-hidden">
+          <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-ink-primary">Recent Security Events</h2>
+              <p class="text-xs text-ink-secondary mt-0.5">Live simulated Windows Sysmon telemetry feed</p>
+            </div>
+            <a routerLink="/events" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+              <span>Event explorer</span>
+              <app-icon name="chevron-right" [size]="13"></app-icon>
+            </a>
           </div>
 
-          <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
-            <div 
-              *ngFor="let evt of state.events().slice(0, 5)" 
-              class="p-2.5 rounded-lg bg-[#080d17] border border-[#1a2538] text-xs">
-              <div class="flex items-center justify-between font-mono text-[11px] mb-1">
-                <span class="text-slate-400">{{ evt.timestamp.split(' ')[1] }}</span>
-                <span class="font-semibold text-slate-200">{{ evt.hostname }}</span>
-                <span 
-                  class="px-1.5 py-0.2 rounded text-[10px]"
-                  [ngClass]="evt.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : (evt.severity === 'High' ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-300')">
-                  {{ evt.category }}
+          <div class="divide-y divide-line-subtle">
+            <div
+              *ngFor="let evt of state.events().slice(0, 6)"
+              routerLink="/events"
+              class="px-4 py-2.5 hover:bg-surface-hover transition-colors cursor-pointer">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-mono text-[11px] text-ink-secondary tabular-nums">{{ evt.timestamp.split(' ')[1] || evt.timestamp }}</span>
+                  <span class="font-mono text-xs font-semibold text-ink-primary">{{ evt.hostname }}</span>
+                  <span class="px-1.5 py-0.2 rounded text-[10.5px] bg-surface-secondary border border-line text-ink-secondary">
+                    {{ evt.category }}
+                  </span>
+                </div>
+                <app-severity-badge [severity]="evt.severity"></app-severity-badge>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <div class="font-mono text-[11px] text-ink-secondary truncate">
+                  <span class="text-ink-primary font-medium">{{ evt.processName }}</span> &middot; {{ evt.commandLine }}
+                </div>
+                <span *ngIf="evt.associatedRuleId" class="font-mono text-[10.5px] text-accent-text shrink-0">
+                  {{ evt.associatedRuleId }}
                 </span>
               </div>
-              <div class="font-mono text-slate-300 truncate text-[11px]">{{ evt.commandLine }}</div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Top Frequently Triggered Sigma Rules -->
-        <div class="p-5 rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <app-icon name="file-code" [size]="16" classNames="text-indigo-400"></app-icon>
-              Most Triggered Sigma Rules
-            </h2>
-            <a routerLink="/rules" class="text-xs text-sky-400 hover:text-sky-300 font-medium">View all 42 &rarr;</a>
+        <!-- Most Frequently Triggered Sigma Rules (5 cols) -->
+        <section class="lg:col-span-5 argus-panel overflow-hidden">
+          <div class="px-4 py-3 border-b border-line flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold text-ink-primary">Top Triggered Sigma Rules</h2>
+              <p class="text-xs text-ink-secondary mt-0.5">Simulated detection signature hit frequency</p>
+            </div>
+            <a routerLink="/rules" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+              <span>Rule library</span>
+              <app-icon name="chevron-right" [size]="13"></app-icon>
+            </a>
           </div>
 
-          <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
-            <div 
-              *ngFor="let rule of state.rules().slice(0, 5)" 
+          <div class="divide-y divide-line-subtle">
+            <a
+              *ngFor="let rule of state.rules().slice(0, 6)"
               [routerLink]="['/rules']"
-              class="p-2.5 rounded-lg bg-[#080d17] border border-[#1a2538] hover:border-slate-700 text-xs transition-colors cursor-pointer">
-              <div class="flex items-center justify-between mb-1">
-                <span class="font-mono text-sky-400 font-semibold text-[11px]">{{ rule.ruleId }}</span>
-                <span class="font-mono text-slate-300 font-bold">{{ rule.triggerCount }} matches</span>
+              [queryParams]="{ tech: rule.ruleId }"
+              class="px-4 py-2.5 hover:bg-surface-hover transition-colors block">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-semibold text-accent-text">{{ rule.ruleId }}</span>
+                <span class="font-mono text-xs font-semibold text-ink-primary tabular-nums">{{ rule.triggerCount }} hits</span>
               </div>
-              <div class="font-medium text-slate-200 truncate">{{ rule.title }}</div>
-              <div class="mt-1 flex items-center justify-between text-[10px] text-slate-300">
-                <span>{{ rule.mitreTechniqueId }} ({{ rule.mitreTactic }})</span>
-                <span class="font-mono text-slate-400">{{ rule.logSource.split(' ')[0] }}</span>
+              <div class="text-xs font-medium text-ink-primary truncate mt-0.5">{{ rule.title }}</div>
+              <div class="flex items-center justify-between text-[10.5px] text-ink-secondary mt-0.5">
+                <span class="font-mono">{{ rule.mitreTechniqueId }} &middot; {{ rule.mitreTactic }}</span>
+                <span class="font-mono">{{ rule.logSource.split('/')[0] }}</span>
               </div>
-            </div>
+            </a>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   `
 })
 export class OverviewComponent implements OnInit, AfterViewInit, OnDestroy {
   state = inject(SecurityStateService);
+  theme = inject(ThemeService);
   router = inject(Router);
 
   @ViewChild('threatChartContainer') chartElement!: ElementRef;
   private chartInstance: echarts.ECharts | null = null;
 
-  isRefreshing: boolean = false;
-  selectedTimeframe: string = 'Last 24 Hours';
+  isRefreshing = signal(false);
+  timeframes = ['Last 24 Hours', 'Last 7 Days', 'Last 30 Days'];
+  selectedTimeframe = signal('Last 24 Hours');
+  lastUpdated = signal(this.formatNowUtc());
 
-  mitreTechniques = [
-    { id: 'T1059.001', name: 'PowerShell Execution', tactic: 'Execution', hits: 42, percentage: 88, color: 'bg-red-500' },
-    { id: 'T1055', name: 'Process Injection', tactic: 'Privilege Escalation', hits: 19, percentage: 40, color: 'bg-amber-500' },
-    { id: 'T1547.001', name: 'Registry Run Keys', tactic: 'Persistence', hits: 27, percentage: 56, color: 'bg-indigo-500' },
-    { id: 'T1003.001', name: 'LSASS Memory Dumping', tactic: 'Credential Access', hits: 14, percentage: 30, color: 'bg-rose-500' },
-    { id: 'T1105', name: 'Ingress Tool Transfer', tactic: 'Command and Control', hits: 31, percentage: 65, color: 'bg-sky-500' }
-  ];
+  mitreTechniques = computed(() => {
+    const severityRank: Record<string, number> = { Critical: 4, High: 3, Medium: 2, Low: 1, Info: 0 };
+    const techniqueLabels: Record<string, string> = {
+      'T1059.001': 'PowerShell Execution',
+      'T1105': 'Ingress Tool Transfer',
+      'T1547.001': 'Registry Run Keys',
+      'T1055': 'Process Injection',
+      'T1003.001': 'LSASS Memory',
+      'T1204.002': 'Office Macro Execution',
+      'T1071.001': 'Web C2 Protocol'
+    };
+    const grouped = new Map<string, { id: string; name: string; tactic: string; hits: number; severity: string }>();
+
+    for (const rule of this.state.rules()) {
+      const existing = grouped.get(rule.mitreTechniqueId);
+      if (existing) {
+        existing.hits += rule.triggerCount;
+        if ((severityRank[rule.severity] ?? 0) > (severityRank[existing.severity] ?? 0)) {
+          existing.severity = rule.severity;
+        }
+      } else {
+        grouped.set(rule.mitreTechniqueId, {
+          id: rule.mitreTechniqueId,
+          name: techniqueLabels[rule.mitreTechniqueId] || rule.title,
+          tactic: rule.mitreTactic,
+          hits: rule.triggerCount,
+          severity: rule.severity
+        });
+      }
+    }
+
+    const sorted = Array.from(grouped.values()).sort((a, b) => b.hits - a.hits).slice(0, 5);
+    const maxHits = sorted[0]?.hits || 1;
+    return sorted.map(t => ({
+      ...t,
+      percentage: Math.max(12, Math.round((t.hits / maxHits) * 100))
+    }));
+  });
+
+  atRiskCount = computed(() => this.state.endpoints().filter(e => e.agentStatus === 'At Risk').length);
+  investigatingHostsCount = computed(() => this.state.endpoints().filter(e => e.agentStatus === 'Under Investigation').length);
+  offlineHostsCount = computed(() => this.state.endpoints().filter(e => e.agentStatus === 'Offline').length);
+  onlinePercent = computed(() => {
+    const total = this.state.totalEndpoints();
+    return total ? Math.round((this.state.onlineEndpoints() / total) * 100) : 0;
+  });
+
+  topEndpoints = computed(() => {
+    return [...this.state.endpoints()]
+      .sort((a, b) => b.riskScore - a.riskScore)
+      .slice(0, 5);
+  });
+
+  constructor() {
+    effect(() => {
+      // React instantaneously to Light / Dark / System theme switches
+      this.theme.resolvedTheme();
+      if (this.chartInstance) {
+        setTimeout(() => this.renderChartOptions(), 0);
+      }
+    });
+  }
 
   ngOnInit(): void {}
 
@@ -474,116 +477,171 @@ export class OverviewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   initChart(): void {
     if (!this.chartElement) return;
-
     this.chartInstance = echarts.init(this.chartElement.nativeElement);
     this.renderChartOptions();
   }
 
   setTimeframe(tf: string): void {
-    this.selectedTimeframe = tf;
+    this.selectedTimeframe.set(tf);
     this.renderChartOptions();
   }
 
   renderChartOptions(): void {
-    if (!this.chartInstance) return;
+    if (!this.chartInstance || typeof document === 'undefined') return;
 
-    const hours = ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'];
+    const styles = getComputedStyle(document.documentElement);
+    const readVar = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+
+    const border = readVar('--border-default', '#272930');
+    const borderSubtle = readVar('--border-subtle', '#1E2026');
+    const surface = readVar('--bg-surface', '#17191F');
+    const textPrimary = readVar('--text-primary', '#E8E9ED');
+    const textSecondary = readVar('--text-secondary', '#92949E');
+
+    const colCrit = readVar('--sev-critical-dot', '#EF4444');
+    const colHigh = readVar('--sev-high-dot', '#F97316');
+    const colMed = readVar('--sev-medium-dot', '#F59E0B');
+    const colLow = readVar('--sev-low-dot', '#3B82F6');
+
+    const datasets: Record<string, { labels: string[]; c: number[]; h: number[]; m: number[]; l: number[] }> = {
+      'Last 24 Hours': {
+        labels: ['00:00', '02:00', '04:00', '06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00', '22:00'],
+        c: [1, 0, 0, 2, 1, 6, 8, 4, 3, 2, 1, 2],
+        h: [2, 1, 1, 3, 5, 12, 14, 9, 7, 5, 3, 4],
+        m: [5, 4, 3, 6, 11, 24, 28, 19, 16, 12, 8, 9],
+        l: [12, 9, 8, 14, 22, 45, 52, 38, 32, 28, 20, 22]
+      },
+      'Last 7 Days': {
+        labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Today'],
+        c: [4, 2, 7, 3, 9, 5, 8],
+        h: [11, 9, 16, 12, 21, 14, 18],
+        m: [28, 22, 35, 29, 44, 31, 39],
+        l: [64, 58, 72, 61, 88, 70, 82]
+      },
+      'Last 30 Days': {
+        labels: ['Wk 1', 'Wk 2', 'Wk 3', 'Wk 4'],
+        c: [14, 19, 11, 24],
+        h: [42, 56, 38, 67],
+        m: [110, 134, 98, 148],
+        l: [280, 312, 265, 340]
+      }
+    };
+
+    const active = datasets[this.selectedTimeframe()] || datasets['Last 24 Hours'];
+    const isNarrowViewport = typeof window !== 'undefined' && window.innerWidth < 640;
+
     const option: echarts.EChartsOption = {
       backgroundColor: 'transparent',
+      animation: !isNarrowViewport,
+      animationDuration: 220,
       tooltip: {
         trigger: 'axis',
-        backgroundColor: '#0e1626',
-        borderColor: '#253755',
-        textStyle: { color: '#e2e8f0', fontSize: 12 },
-        axisPointer: { type: 'cross', lineStyle: { color: '#334b73' } }
-      },
-      legend: {
-        data: ['Critical', 'High', 'Medium', 'Low'],
-        textStyle: { color: '#94a3b8', fontSize: 11 },
-        top: 0,
-        right: 10
+        backgroundColor: surface,
+        borderColor: border,
+        borderWidth: 1,
+        textStyle: { color: textPrimary, fontSize: 12, fontFamily: 'Inter, sans-serif' },
+        axisPointer: { type: 'line', lineStyle: { color: border, type: 'dashed' } }
       },
       grid: {
-        top: '12%',
-        left: '2%',
-        right: '2%',
-        bottom: '8%',
+        top: 12,
+        left: 10,
+        right: 24,
+        bottom: 4,
         containLabel: true
       },
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: hours,
-        axisLine: { lineStyle: { color: '#1e2d47' } },
-        axisLabel: { color: '#64748b', fontSize: 11 }
+        data: active.labels,
+        axisLine: { lineStyle: { color: border } },
+        axisTick: { show: false },
+        axisLabel: { color: textSecondary, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }
       },
       yAxis: {
         type: 'value',
-        splitLine: { lineStyle: { color: '#141d30', type: 'dashed' } },
-        axisLabel: { color: '#64748b', fontSize: 11 }
+        splitLine: { lineStyle: { color: borderSubtle, type: 'solid' } },
+        axisLabel: { color: textSecondary, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }
       },
       series: [
         {
           name: 'Critical',
           type: 'line',
-          smooth: true,
-          data: [1, 0, 0, 2, 1, 6, 8, 4, 3, 2, 1, 2],
-          itemStyle: { color: '#ef4444' },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(239, 68, 68, 0.35)' },
-              { offset: 1, color: 'rgba(239, 68, 68, 0.0)' }
-            ])
-          }
+          smooth: 0.3,
+          showSymbol: false,
+          lineStyle: { width: 2 },
+          data: active.c,
+          itemStyle: { color: colCrit },
+          areaStyle: { color: this.theme.isDark() ? 'rgba(239,68,68,0.12)' : 'rgba(220,38,38,0.08)' }
         },
         {
           name: 'High',
           type: 'line',
-          smooth: true,
-          data: [2, 1, 1, 3, 5, 12, 14, 9, 7, 5, 3, 4],
-          itemStyle: { color: '#f97316' },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(249, 115, 22, 0.25)' },
-              { offset: 1, color: 'rgba(249, 115, 22, 0.0)' }
-            ])
-          }
+          smooth: 0.3,
+          showSymbol: false,
+          lineStyle: { width: 2 },
+          data: active.h,
+          itemStyle: { color: colHigh }
         },
         {
           name: 'Medium',
           type: 'line',
-          smooth: true,
-          data: [5, 4, 3, 6, 11, 24, 28, 19, 16, 12, 8, 9],
-          itemStyle: { color: '#f59e0b' }
+          smooth: 0.3,
+          showSymbol: false,
+          lineStyle: { width: 1.75 },
+          data: active.m,
+          itemStyle: { color: colMed }
         },
         {
           name: 'Low',
           type: 'line',
-          smooth: true,
-          data: [12, 9, 8, 14, 22, 45, 52, 38, 32, 28, 20, 22],
-          itemStyle: { color: '#38bdf8' }
+          smooth: 0.3,
+          showSymbol: false,
+          lineStyle: { width: 1.5 },
+          data: active.l,
+          itemStyle: { color: colLow }
         }
       ]
     };
 
-    this.chartInstance.setOption(option);
+    this.chartInstance.setOption(option, true);
   }
 
   refreshTelemetry(): void {
-    this.isRefreshing = true;
+    this.isRefreshing.set(true);
     setTimeout(() => {
-      this.isRefreshing = false;
+      this.isRefreshing.set(false);
+      this.lastUpdated.set(this.formatNowUtc());
       this.renderChartOptions();
-      this.state.showToast('Telemetry Synchronized', 'Sysmon agent event buffers successfully polled.', 'info');
-    }, 700);
+      this.state.showToast('Telemetry Synchronized', 'Sysmon agent event buffers refreshed.', 'info');
+    }, 350);
   }
+
+  formatOsShort = formatOsShort;
 
   navigateToEndpoint(id: string): void {
     this.router.navigate(['/endpoints', id]);
   }
 
   filterByTechnique(techId: string): void {
-    this.state.showToast('Technique Selected', `Inspecting Sigma detection rules mapping to ${techId}.`, 'info');
     this.router.navigate(['/rules'], { queryParams: { tech: techId } });
+  }
+
+  formatCount(n: number): string {
+    return n < 10 ? `0${n}` : `${n}`;
+  }
+
+  riskColor(score: number): string {
+    if (score >= 70) return 'var(--sev-critical-text)';
+    if (score >= 40) return 'var(--sev-medium-text)';
+    return 'var(--sev-healthy-text)';
+  }
+
+  techBarColor(severity: string): string {
+    return severity === 'Critical' ? 'var(--sev-critical-dot)' : 'var(--sev-high-dot)';
+  }
+
+  private formatNowUtc(): string {
+    const now = new Date();
+    return `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} UTC`;
   }
 }

@@ -1,164 +1,173 @@
-import { Component, inject, computed } from '@angular/core';
+import { Component, inject, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { SecurityStateService } from '../../core/services/security-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { ForensicEvidence, EvidenceCategory } from '../../core/models/security.models';
+import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
+import { EmptyStateComponent } from '../../shared/components/ui/empty-state.component';
+import { SidePanelComponent } from '../../shared/components/ui/side-panel.component';
+import { CodeViewerComponent } from '../../shared/components/ui/code-viewer.component';
+import { SearchFieldComponent } from '../../shared/components/ui/search-field.component';
+import { ForensicEvidence } from '../../core/models/security.models';
+import { formatCompactTimestamp } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-evidence',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, IconComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    IconComponent,
+    StatusBadgeComponent,
+    EmptyStateComponent,
+    SidePanelComponent,
+    CodeViewerComponent,
+    SearchFieldComponent
+  ],
   template: `
-    <div class="space-y-6">
+    <div class="space-y-5">
       <!-- Page Header -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-line">
         <div>
-          <h1 class="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2.5">
-            <app-icon name="database" [size]="22" classNames="text-sky-400"></app-icon>
-            Digital Forensic Evidence Management
+          <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
+            Forensic Evidence Vault
           </h1>
-          <p class="text-xs text-slate-400 mt-1">
-            Seized digital forensic artifacts, memory extracts, EVTX logs, and cryptographic SHA-256 integrity verification.
+          <p class="text-[13px] text-ink-secondary mt-1">
+            Digital evidence inventory, artifact metadata, and simulated integrity verification logs.
           </p>
         </div>
 
-        <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-2">
-          <app-icon name="alert-circle" [size]="14"></app-icon>
-          <span>Hashes are demonstration values for simulated attack forensics.</span>
+        <div
+          class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-[11px] self-start sm:self-auto"
+          style="color: var(--sev-medium-text); background-color: var(--sev-medium-bg); border-color: var(--sev-medium-border);">
+          <app-icon name="info" [size]="13" classNames="shrink-0"></app-icon>
+          <span>Demonstration data: SHA-512 hashes and artifacts are simulated values</span>
         </div>
       </div>
 
-      <!-- Quick Metrics Grid -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Total Artifacts</span>
-            <div class="text-xl font-bold font-mono text-slate-100 mt-0.5">{{ totalEvidence() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-slate-800 text-slate-300">
-            <app-icon name="database" [size]="16"></app-icon>
-          </div>
+      <!-- Compact Summary Strip -->
+      <div class="argus-panel grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line">
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Total Artifacts</span>
+          <span class="text-sm font-semibold font-mono text-ink-primary tabular-nums">{{ totalEvidence() }}</span>
         </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Verified Integrities</span>
-            <div class="text-xl font-bold font-mono text-emerald-400 mt-0.5">{{ verifiedCount() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
-            <app-icon name="shield-check" [size]="16"></app-icon>
-          </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Verified (Demo)</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-healthy-text);">{{ verifiedCount() }}</span>
         </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Executable Payloads</span>
-            <div class="text-xl font-bold font-mono text-red-400 mt-0.5">{{ binaryCount() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-red-950/60 text-red-400 border border-red-800/40">
-            <app-icon name="file-code" [size]="16"></app-icon>
-          </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Executables</span>
+          <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-critical-text);">{{ binaryCount() }}</span>
         </div>
-
-        <div class="p-3.5 rounded-xl bg-[#0c1322] border border-[#1b263b] flex items-center justify-between">
-          <div>
-            <span class="text-xs text-slate-400">Event Log Archives</span>
-            <div class="text-xl font-bold font-mono text-indigo-400 mt-0.5">{{ logCount() }}</div>
-          </div>
-          <div class="p-2 rounded-lg bg-indigo-950/60 text-indigo-400 border border-indigo-800/40">
-            <app-icon name="terminal" [size]="16"></app-icon>
-          </div>
+        <div class="px-4 py-2.5 flex items-center justify-between">
+          <span class="text-xs text-ink-secondary">Event Log Archives</span>
+          <span class="text-sm font-semibold font-mono text-accent-text tabular-nums">{{ logCount() }}</span>
         </div>
       </div>
 
-      <!-- Filters & Search Toolbar -->
-      <div class="p-4 rounded-xl bg-[#0c1322] border border-[#1b263b] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        <div class="relative flex-1 max-w-sm">
-          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-            <app-icon name="search" [size]="14"></app-icon>
-          </div>
-          <input 
-            type="text" 
-            [(ngModel)]="searchQuery" 
-            placeholder="Search evidence ID, file name, SHA-256 hash, or host..."
-            class="w-full pl-9 pr-3 py-1.5 bg-[#070b14] border border-[#1e2d47] focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:outline-none">
+      <!-- Filter Toolbar -->
+      <div class="argus-panel p-2.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+        <div class="flex-1 max-w-sm">
+          <app-search-field
+            [value]="searchQuery()"
+            (valueChange)="searchQuery.set($event)"
+            placeholder="Search evidence ID, file, or hash...">
+          </app-search-field>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 text-xs">
-          <!-- Type Filter -->
-          <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-            <span class="text-slate-400">Artifact Type:</span>
-            <select 
-              [(ngModel)]="typeFilter"
-              class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-              <option value="ALL">All Artifact Types</option>
-              <option value="Windows Event Logs">Windows Event Logs (.evtx)</option>
-              <option value="Process Information">Process Information (.dmp)</option>
-              <option value="File Metadata">File Metadata</option>
-              <option value="Network Records">Network Records (.pcap)</option>
-              <option value="Registry Information">Registry Information (.reg)</option>
-              <option value="Suspicious Executables">Suspicious Executables (.exe)</option>
-            </select>
-          </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            [ngModel]="typeFilter()"
+            (ngModelChange)="typeFilter.set($event)"
+            aria-label="Filter by artifact type"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Category: All Artifact Types</option>
+            <option value="Windows Event Logs">Windows Event Logs (.evtx)</option>
+            <option value="Process Information">Process Information (.dmp)</option>
+            <option value="Registry Information">Registry Information (.reg)</option>
+            <option value="Suspicious Executables">Suspicious Executables (.exe)</option>
+            <option value="File Metadata">File Metadata</option>
+            <option value="Network Records">Network Records (.pcap)</option>
+          </select>
+
+          <button
+            *ngIf="searchQuery() || typeFilter() !== 'ALL'"
+            type="button"
+            (click)="resetFilters()"
+            class="px-2.5 py-1.5 rounded border border-line bg-surface-secondary hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink-primary transition-colors">
+            Reset
+          </button>
         </div>
       </div>
 
-      <!-- Evidence Table -->
-      <div class="rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm overflow-hidden">
+      <!-- Evidence Inventory Grid -->
+      <div class="argus-table-wrap">
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs font-mono">
+          <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-[#080d17] border-b border-slate-800 text-slate-400 text-[11px] font-semibold tracking-wider font-sans">
-                <th class="py-3.5 px-4">Evidence ID</th>
-                <th class="py-3.5 px-4">Artifact Name &amp; Path</th>
-                <th class="py-3.5 px-4">Artifact Category</th>
-                <th class="py-3.5 px-4">Host</th>
-                <th class="py-3.5 px-4">SHA-256 Integrity Hash</th>
-                <th class="py-3.5 px-4">Collected Time</th>
-                <th class="py-3.5 px-4">Integrity Status</th>
-                <th class="py-3.5 px-4 text-right font-sans">Actions</th>
+              <tr>
+                <th class="argus-th">Evidence ID</th>
+                <th class="argus-th">Filename</th>
+                <th class="argus-th">Artifact Type</th>
+                <th class="argus-th">Endpoint</th>
+                <th class="argus-th">Incident</th>
+                <th class="argus-th">Collected</th>
+                <th class="argus-th text-right">Size</th>
+                <th class="argus-th">Integrity</th>
+                <th class="argus-th text-right">Action</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/60">
-              <tr 
-                *ngFor="let ev of filteredEvidence()" 
+            <tbody>
+              <tr
+                *ngFor="let ev of filteredEvidence()"
+                [attr.data-selected]="selectedEvidence?.id === ev.id"
                 (click)="selectedEvidence = ev"
-                class="hover:bg-slate-800/40 transition-colors cursor-pointer group">
-                <td class="py-3 px-4 font-bold text-sky-400 group-hover:underline">{{ ev.evidenceId }}</td>
-                <td class="py-3 px-4 max-w-xs font-sans">
-                  <div class="font-bold text-slate-100 group-hover:text-sky-200 truncate">{{ ev.fileName }}</div>
-                  <div class="font-mono text-[10px] text-slate-400 truncate">{{ ev.filePath }}</div>
+                class="argus-tr cursor-pointer">
+                <td class="argus-td font-mono text-xs font-semibold text-accent-text whitespace-nowrap">{{ ev.evidenceId }}</td>
+                <td class="argus-td min-w-[165px] max-w-[240px]">
+                  <div class="text-xs font-medium text-ink-primary truncate">{{ ev.fileName }}</div>
+                  <div class="font-mono text-[10.5px] text-ink-secondary truncate" [title]="ev.filePath">{{ ev.filePath }}</div>
                 </td>
-                <td class="py-3 px-4 font-sans">
-                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px]">
+                <td class="argus-td whitespace-nowrap">
+                  <span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-secondary border border-line text-ink-secondary whitespace-nowrap">
                     {{ ev.evidenceType }}
                   </span>
                 </td>
-                <td class="py-3 px-4 text-slate-300 font-bold">{{ ev.hostname }}</td>
-                <td class="py-3 px-4 font-mono text-slate-400 text-[11px] truncate max-w-[150px]">
-                  {{ ev.sha256Hash }}
+                <td class="argus-td font-mono text-xs text-ink-primary whitespace-nowrap">{{ ev.hostname }}</td>
+                <td class="argus-td font-mono text-xs text-accent-text whitespace-nowrap">
+                  <a
+                    [routerLink]="['/investigations', ev.incidentId]"
+                    (click)="$event.stopPropagation()"
+                    class="hover:underline">
+                    {{ getIncidentNumber(ev.incidentId) }}
+                  </a>
                 </td>
-                <td class="py-3 px-4 text-slate-400 text-[11px] whitespace-nowrap">{{ ev.collectionTimestamp }}</td>
-                <td class="py-3 px-4 font-sans">
-                  <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    {{ ev.integrityStatus }}
-                  </span>
+                <td class="argus-td font-mono text-[11px] text-ink-secondary whitespace-nowrap" [title]="ev.collectionTimestamp">{{ formatTimestamp(ev.collectionTimestamp) }}</td>
+                <td class="argus-td font-mono text-xs text-right text-ink-secondary tabular-nums whitespace-nowrap">{{ ev.fileSize }}</td>
+                <td class="argus-td">
+                  <app-status-badge [status]="ev.integrityStatus"></app-status-badge>
                 </td>
-                <td class="py-3 px-4 text-right font-sans">
-                  <button 
-                    (click)="$event.stopPropagation(); state.verifyEvidenceIntegrity(ev.id)"
-                    class="px-2 py-1 rounded bg-[#070b14] hover:bg-slate-800 text-slate-300 text-[11px] border border-slate-800 transition-colors">
-                    Verify Hash
+                <td class="argus-td text-right">
+                  <button
+                    type="button"
+                    (click)="$event.stopPropagation(); verifyEvidence(ev.id)"
+                    class="px-2 py-1 rounded border border-line bg-surface hover:bg-surface-hover text-[11px] font-medium text-ink-primary transition-colors whitespace-nowrap">
+                    Verify
                   </button>
                 </td>
               </tr>
 
               <tr *ngIf="filteredEvidence().length === 0">
-                <td colspan="8" class="py-12 text-center text-slate-400 text-xs font-sans">
-                  <app-icon name="search" [size]="24" classNames="mx-auto mb-2 text-slate-400"></app-icon>
-                  No evidence records match the query.
+                <td colspan="9">
+                  <app-empty-state
+                    icon="database"
+                    title="No evidence artifacts match your filters"
+                    description="Adjust your search query or artifact category filter."
+                    actionLabel="Clear filters"
+                    (action)="resetFilters()">
+                  </app-empty-state>
                 </td>
               </tr>
             </tbody>
@@ -166,115 +175,97 @@ import { ForensicEvidence, EvidenceCategory } from '../../core/models/security.m
         </div>
       </div>
 
-      <!-- Evidence Detail Modal -->
-      <div 
-        *ngIf="selectedEvidence" 
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-        <div class="bg-[#0e1626] border border-[#253755] rounded-xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-          <!-- Modal Header -->
-          <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-[#090d16]">
-            <div class="flex items-center gap-2">
-              <app-icon name="database" [size]="16" classNames="text-sky-400"></app-icon>
-              <h3 class="text-sm font-semibold text-slate-100 font-mono">{{ selectedEvidence.evidenceId }} – {{ selectedEvidence.fileName }}</h3>
-            </div>
-            <button (click)="selectedEvidence = null" class="text-slate-400 hover:text-slate-100">
-              <app-icon name="x" [size]="16"></app-icon>
-            </button>
-          </div>
-
-          <!-- Modal Body -->
-          <div class="p-5 overflow-y-auto space-y-4 text-xs font-sans">
-            <!-- Metadata Grid -->
-            <div class="grid grid-cols-2 gap-3 p-3 rounded-lg bg-[#070b14] border border-slate-800 font-mono text-[11px]">
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Evidence Category</span>
-                <span class="text-slate-200 font-semibold">{{ selectedEvidence.evidenceType }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Originating Hostname</span>
-                <span class="text-sky-400 font-semibold">{{ selectedEvidence.hostname }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Collection Timestamp</span>
-                <span class="text-slate-200">{{ selectedEvidence.collectionTimestamp }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">File Size on Disk</span>
-                <span class="text-slate-200">{{ selectedEvidence.fileSize }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Collection Source Tool</span>
-                <span class="text-slate-200">{{ selectedEvidence.collectionSource }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Associated Case Number</span>
-                <a [routerLink]="['/investigations', selectedEvidence.incidentId]" class="text-sky-300 hover:underline">
-                  {{ selectedEvidence.incidentId }}
-                </a>
-              </div>
-            </div>
-
-            <!-- Absolute Disk File Path -->
-            <div>
-              <label class="block text-slate-400 font-semibold mb-1">Original Forensic Path on Endpoint</label>
-              <div class="p-2.5 rounded-lg bg-black/40 border border-slate-800 font-mono text-slate-200 select-all">
-                {{ selectedEvidence.filePath }}
-              </div>
-            </div>
-
-            <!-- Cryptographic SHA-256 Hash Container -->
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="text-slate-400 font-semibold flex items-center gap-1.5">
-                  <app-icon name="hash" [size]="13" classNames="text-sky-400"></app-icon>
-                  <span>Cryptographic SHA-256 Digest</span>
-                </label>
-                <button 
-                  (click)="copyHash(selectedEvidence.sha256Hash)"
-                  class="text-[11px] text-sky-400 hover:text-sky-300 flex items-center gap-1">
-                  <app-icon name="copy" [size]="12"></app-icon>
-                  <span>Copy Hash</span>
-                </button>
-              </div>
-              <div class="p-3 rounded-lg bg-black/60 border border-slate-800 font-mono text-xs text-sky-300 break-all select-all">
-                {{ selectedEvidence.sha256Hash }}
-              </div>
-            </div>
-
-            <!-- Notes & Integrity Notice -->
-            <div class="p-3 rounded-lg bg-[#070b14] border border-slate-800 text-xs">
-              <strong class="text-slate-300">Artifact Notes:</strong>
-              <p class="text-slate-400 mt-0.5">{{ selectedEvidence.artifactNotes }}</p>
-              <div class="mt-2 text-[10px] text-amber-400/90 border-t border-slate-800 pt-1.5 font-mono">
-                NOTICE: Demonstration integrity hash. In this simulated frontend environment, hashes represent mock cryptographic values.
-              </div>
-            </div>
-          </div>
-
-          <!-- Modal Footer -->
-          <div class="p-3 bg-[#090d16] border-t border-slate-800 flex justify-between items-center">
-            <button 
-              (click)="state.verifyEvidenceIntegrity(selectedEvidence.id)"
-              class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs flex items-center gap-1.5 transition-colors">
-              <app-icon name="shield-check" [size]="14"></app-icon>
-              <span>Recalculate Integrity</span>
-            </button>
-            <button 
+      <!-- Evidence Detail Side Panel -->
+      <app-side-panel
+        [open]="!!selectedEvidence"
+        [title]="selectedEvidence ? selectedEvidence.fileName : ''"
+        [subtitle]="selectedEvidence ? selectedEvidence.evidenceId + ' · ' + selectedEvidence.evidenceType : ''"
+        size="lg"
+        (close)="selectedEvidence = null">
+        <ng-container *ngIf="selectedEvidence as ev">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-line-subtle">
+            <app-status-badge [status]="ev.integrityStatus"></app-status-badge>
+            <a
+              [routerLink]="['/investigations', ev.incidentId]"
               (click)="selectedEvidence = null"
-              class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium">
-              Close
-            </button>
+              class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+              <span>Inspect incident {{ getIncidentNumber(ev.incidentId) }}</span>
+              <app-icon name="external-link" [size]="12"></app-icon>
+            </a>
           </div>
+
+          <div class="argus-panel-secondary p-3.5">
+            <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Evidence ID</dt>
+                <dd class="font-mono font-semibold text-accent-text mt-0.5">{{ ev.evidenceId }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Source Endpoint</dt>
+                <dd class="font-mono font-semibold text-ink-primary mt-0.5">{{ ev.hostname }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Collection Timestamp</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">{{ ev.collectionTimestamp }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">File Size</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">{{ ev.fileSize }}</dd>
+              </div>
+              <div class="col-span-2">
+                <dt class="text-[11px] text-ink-secondary">Collection Tool</dt>
+                <dd class="text-ink-primary mt-0.5">{{ ev.collectionSource }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 class="text-xs font-semibold text-ink-primary">Original Endpoint Path</h4>
+            <app-code-viewer [code]="ev.filePath" language="text" title="File Path"></app-code-viewer>
+          </div>
+
+          <div class="space-y-1.5">
+            <h4 class="text-xs font-semibold text-ink-primary">SHA-512 Digest</h4>
+            <app-code-viewer [code]="ev.sha512Hash" language="hash" title="SHA-512 Checksum"></app-code-viewer>
+          </div>
+
+          <div class="space-y-1">
+            <h4 class="text-xs font-semibold text-ink-primary">Artifact Notes</h4>
+            <p class="text-xs text-ink-secondary leading-relaxed">{{ ev.artifactNotes }}</p>
+          </div>
+
+          <div
+            class="p-3 rounded-md border text-[11px] leading-relaxed"
+            style="color: var(--sev-medium-text); background-color: var(--sev-medium-bg); border-color: var(--sev-medium-border);">
+            <strong>Simulation Notice:</strong> Cryptographic hashes and artifacts shown here are simulated demonstration records and do not represent live disk seizures.
+          </div>
+        </ng-container>
+
+        <div panel-footer class="flex items-center justify-between gap-2">
+          <button
+            *ngIf="selectedEvidence"
+            type="button"
+            (click)="verifyEvidence(selectedEvidence.id)"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors">
+            <app-icon name="shield-check" [size]="13"></app-icon>
+            <span>Recalculate Integrity (Demo)</span>
+          </button>
+          <button
+            type="button"
+            (click)="selectedEvidence = null"
+            class="px-3 py-1.5 rounded border border-line bg-surface hover:bg-surface-hover text-xs font-medium text-ink-primary transition-colors">
+            Close
+          </button>
         </div>
-      </div>
+      </app-side-panel>
     </div>
   `
 })
 export class EvidenceComponent {
   state = inject(SecurityStateService);
 
-  searchQuery = '';
-  typeFilter = 'ALL';
+  searchQuery = signal<string>('');
+  typeFilter = signal<string>('ALL');
   selectedEvidence: ForensicEvidence | null = null;
 
   totalEvidence = computed(() => this.state.evidence().length);
@@ -284,27 +275,41 @@ export class EvidenceComponent {
 
   filteredEvidence = computed(() => {
     let list = this.state.evidence();
-    const q = this.searchQuery.toLowerCase().trim();
+    const q = this.searchQuery().toLowerCase().trim();
 
     if (q) {
-      list = list.filter(e => 
-        e.fileName.toLowerCase().includes(q) ||
-        e.evidenceId.toLowerCase().includes(q) ||
-        e.sha256Hash.toLowerCase().includes(q) ||
-        e.hostname.toLowerCase().includes(q) ||
-        e.filePath.toLowerCase().includes(q)
+      list = list.filter(
+        e =>
+          e.fileName.toLowerCase().includes(q) ||
+          e.evidenceId.toLowerCase().includes(q) ||
+          e.sha512Hash.toLowerCase().includes(q) ||
+          e.hostname.toLowerCase().includes(q) ||
+          e.filePath.toLowerCase().includes(q)
       );
     }
 
-    if (this.typeFilter !== 'ALL') {
-      list = list.filter(e => e.evidenceType === this.typeFilter);
+    if (this.typeFilter() !== 'ALL') {
+      list = list.filter(e => e.evidenceType === this.typeFilter());
     }
 
     return list;
   });
 
-  copyHash(hash: string): void {
-    navigator.clipboard.writeText(hash);
-    this.state.showToast('Copied SHA-256 Hash', 'Hash copied to clipboard.', 'success');
+  verifyEvidence(id: string): void {
+    this.state.verifyEvidenceIntegrity(id);
+    if (this.selectedEvidence?.id === id) {
+      this.selectedEvidence = this.state.getEvidenceById(id) || this.selectedEvidence;
+    }
   }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.typeFilter.set('ALL');
+  }
+
+  getIncidentNumber(id: string): string {
+    return this.state.getIncidentById(id)?.incidentNumber || id;
+  }
+
+  formatTimestamp = formatCompactTimestamp;
 }

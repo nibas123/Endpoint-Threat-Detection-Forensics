@@ -169,7 +169,7 @@ CREATE POLICY "Allow manage incidents for authenticated"
 
 -- -----------------------------------------------------------------------------
 -- 5. Table: forensic_evidence
--- Seized digital artifacts and cryptographic SHA-256 verification logs
+-- Seized digital artifacts and cryptographic SHA-512 verification logs
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.forensic_evidence (
     id VARCHAR(64) PRIMARY KEY,
@@ -181,8 +181,8 @@ CREATE TABLE IF NOT EXISTS public.forensic_evidence (
     file_name VARCHAR(255) NOT NULL,
     file_path TEXT NOT NULL,
     collection_timestamp TIMESTAMPTZ DEFAULT NOW(),
-    sha256_hash VARCHAR(64) NOT NULL,
-    integrity_status VARCHAR(64) NOT NULL DEFAULT 'Verified (SHA-256 Match)',
+    sha512_hash VARCHAR(128) NOT NULL,
+    integrity_status VARCHAR(64) NOT NULL DEFAULT 'Verified (SHA-512 Match)',
     collection_source VARCHAR(255),
     file_size VARCHAR(64),
     is_simulated_demo_value BOOLEAN DEFAULT TRUE,
@@ -285,10 +285,10 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Seed Forensic Evidence
-INSERT INTO public.forensic_evidence (id, evidence_id, incident_id, endpoint_id, hostname, evidence_type, file_name, file_path, sha256_hash, file_size, collection_source, artifact_notes)
+INSERT INTO public.forensic_evidence (id, evidence_id, incident_id, endpoint_id, hostname, evidence_type, file_name, file_path, sha512_hash, file_size, collection_source, artifact_notes)
 VALUES 
-('evd-001', 'EVD-WIN001-901', 'inc-001', 'ep-001', 'WIN-CLIENT-001', 'Suspicious Executables', 'update_agent.exe', 'C:\Users\j.miller\AppData\Local\Temp\update_agent.exe', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', '412 KB', 'ARGUS Agent Volatile File Collector', 'Staged binary dropped by obfuscated PowerShell cradle.'),
-('evd-002', 'EVD-WIN001-902', 'inc-001', 'ep-001', 'WIN-CLIENT-001', 'Windows Event Logs', 'Sysmon_Operational_Export_WIN001.evtx', 'C:\Windows\System32\Winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx', 'a58f407b78912953de444d3600bf643918d2d66060c4d8d1723bf897df776992', '18.4 MB', 'Sysmon EVTX Collector v15.11', 'Contains Events 1, 3, 11, and 13 detailing process lineage.'),
-('evd-003', 'EVD-WIN001-903', 'inc-001', 'ep-001', 'WIN-CLIENT-001', 'Registry Information', 'HKCU_Run_Key_Export.reg', 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run', 'f482a17088b901bc093e047466cf640c2132a537f717592cfdf3f95ffb969188', '4.2 KB', 'Forensic Hive Dumper', 'Persistence entry: WindowsHealthUpdate.'),
-('evd-004', 'EVD-WIN003-904', 'inc-002', 'ep-003', 'WIN-ADMIN-003', 'Process Information', 'lsass.dmp', 'C:\Users\Public\lsass.dmp', 'c901a54f8936087b649514e82b7cf09a066911c4714db25439a3e6a982181d22', '84.2 MB', 'Disk Artifact Extraction', 'ProcDump artifact targeting LSASS memory space.')
+('evd-001', 'EVD-WIN001-901', 'inc-001', 'ep-001', 'WIN-CLIENT-001', 'Suspicious Executables', 'update_agent.exe', 'C:\Users\j.miller\AppData\Local\Temp\update_agent.exe', 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e', '412 KB', 'ARGUS Agent Volatile File Collector', 'Staged binary dropped by obfuscated PowerShell cradle.'),
+('evd-002', 'EVD-WIN001-902', 'inc-001', 'ep-001', 'WIN-CLIENT-001', 'Windows Event Logs', 'Sysmon_Operational_Export_WIN001.evtx', 'C:\Windows\System32\Winevt\Logs\Microsoft-Windows-Sysmon%4Operational.evtx', 'a58f407b78912953de444d3600bf643918d2d66060c4d8d1723bf897df776992e14a9b0c721f58d4b31c0912a8e4d7019f44bc8102a785963e2a7910bc4d31f2', '18.4 MB', 'Sysmon EVTX Collector v15.11', 'Contains Events 1, 3, 11, and 13 detailing process lineage.'),
+('evd-003', 'EVD-WIN001-903', 'inc-001', 'ep-001', 'WIN-CLIENT-001', 'Registry Information', 'HKCU_Run_Key_Export.reg', 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run', 'f482a17088b901bc093e047466cf640c2132a537f717592cfdf3f95ffb96918890ab45ef1289cd673401ef23ab4567891029384756abcdef0123456789abcdef', '4.2 KB', 'Forensic Hive Dumper', 'Persistence entry: WindowsHealthUpdate.'),
+('evd-004', 'EVD-WIN003-904', 'inc-002', 'ep-003', 'WIN-ADMIN-003', 'Process Information', 'lsass.dmp', 'C:\Users\Public\lsass.dmp', 'c901a54f8936087b649514e82b7cf09a066911c4714db25439a3e6a982181d2274b1e8f9a0123456789abcdef0123456789abcdef9876543210fedcba9876543', '84.2 MB', 'Disk Artifact Extraction', 'ProcDump artifact targeting LSASS memory space.')
 ON CONFLICT (id) DO NOTHING;

@@ -1,373 +1,400 @@
-import { Component, inject, computed } from '@angular/core';
+import { Component, inject, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { SecurityStateService } from '../../core/services/security-state.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { SecurityEvent, EventCategory, SeverityLevel } from '../../core/models/security.models';
+import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
+import { PaginationComponent } from '../../shared/components/ui/pagination.component';
+import { EmptyStateComponent } from '../../shared/components/ui/empty-state.component';
+import { SidePanelComponent } from '../../shared/components/ui/side-panel.component';
+import { CodeViewerComponent } from '../../shared/components/ui/code-viewer.component';
+import { SearchFieldComponent } from '../../shared/components/ui/search-field.component';
+import { SecurityEvent } from '../../core/models/security.models';
+import { formatCompactTimestamp } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-events',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, IconComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    IconComponent,
+    SeverityBadgeComponent,
+    PaginationComponent,
+    EmptyStateComponent,
+    SidePanelComponent,
+    CodeViewerComponent,
+    SearchFieldComponent
+  ],
   template: `
-    <div class="space-y-6">
+    <div class="space-y-5">
       <!-- Page Header -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#1a2538] pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-line">
         <div>
-          <h1 class="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2.5">
-            <app-icon name="terminal" [size]="22" classNames="text-sky-400"></app-icon>
-            Security Telemetry &amp; Event Explorer
+          <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
+            Security Events
           </h1>
-          <p class="text-xs text-slate-400 mt-1">
-            Real-time Windows Sysmon event logs, process execution telemetry, and Sigma rule matching stream.
+          <p class="text-[13px] text-ink-secondary mt-1">
+            Simulated Windows Sysmon event stream, command-line audit records, and rule matches.
           </p>
         </div>
 
-        <div class="flex items-center gap-2.5">
-          <button 
-            (click)="exportEventJson()" 
-            class="px-3.5 py-1.5 rounded-lg bg-[#0e1626] hover:bg-[#152238] border border-[#1e2d47] text-slate-200 text-xs font-medium flex items-center gap-2 transition-colors">
-            <app-icon name="download" [size]="14"></app-icon>
-            <span>Export EVTX/JSON</span>
+        <button
+          type="button"
+          (click)="exportEventJson()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors self-start sm:self-auto">
+          <app-icon name="download" [size]="13" classNames="text-ink-secondary"></app-icon>
+          <span>Export JSON</span>
+        </button>
+      </div>
+
+      <!-- Compact Filter Toolbar -->
+      <div class="argus-panel p-2.5 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5">
+        <div class="flex-1 min-w-[220px]">
+          <app-search-field
+            [value]="searchQuery()"
+            (valueChange)="onSearchChange($event)"
+            placeholder="Search process, command line, image path, user, or Sigma ID...">
+          </app-search-field>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            [ngModel]="selectedEndpoint()"
+            (ngModelChange)="onEndpointChange($event)"
+            aria-label="Filter by endpoint"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Endpoint: All</option>
+            <option *ngFor="let ep of state.endpoints()" [value]="ep.hostname">{{ ep.hostname }}</option>
+          </select>
+
+          <select
+            [ngModel]="selectedCategory()"
+            (ngModelChange)="onCategoryChange($event)"
+            aria-label="Filter by category"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Category: All</option>
+            <option value="Process Creation">Process Creation (ID 1)</option>
+            <option value="Network Connection">Network Connection (ID 3)</option>
+            <option value="File Creation">File Creation (ID 11)</option>
+            <option value="Registry Modification">Registry Modification (ID 13)</option>
+            <option value="Authentication">Authentication (ID 4624)</option>
+            <option value="PowerShell Execution">PowerShell Execution</option>
+          </select>
+
+          <select
+            [ngModel]="selectedSeverity()"
+            (ngModelChange)="onSeverityChange($event)"
+            aria-label="Filter by severity"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Severity: All</option>
+            <option value="Critical">Critical</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+            <option value="Informational">Informational</option>
+          </select>
+
+          <select
+            [ngModel]="selectedDateRange()"
+            (ngModelChange)="onDateRangeChange($event)"
+            aria-label="Filter by date range"
+            class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
+            <option value="ALL">Window: All Time</option>
+            <option value="TODAY">Window: Nov 26 (Latest)</option>
+            <option value="PREVIOUS">Window: Prior Days</option>
+          </select>
+
+          <button
+            *ngIf="hasActiveFilters()"
+            type="button"
+            (click)="resetFilters()"
+            class="px-2.5 py-1.5 rounded border border-line bg-surface-secondary hover:bg-surface-hover text-xs text-ink-secondary hover:text-ink-primary transition-colors">
+            Reset
           </button>
         </div>
       </div>
 
-      <!-- Filters & Telemetry Query Bar -->
-      <div class="p-4 rounded-xl bg-[#0c1322] border border-[#1b263b] space-y-3">
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          <!-- Search Box -->
-          <div class="relative flex-1">
-            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-              <app-icon name="search" [size]="14"></app-icon>
-            </div>
-            <input 
-              type="text" 
-              [(ngModel)]="searchQuery" 
-              placeholder="Search command line, image path, process name, rule ID, or user..."
-              class="w-full pl-9 pr-3 py-1.5 bg-[#070b14] border border-[#1e2d47] focus:border-sky-500 rounded-lg text-xs text-slate-200 placeholder-slate-400 focus:outline-none">
-          </div>
-
-          <!-- Category Filter -->
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-              <span class="text-slate-400">Category:</span>
-              <select 
-                [(ngModel)]="selectedCategory"
-                class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-                <option value="ALL">All Categories</option>
-                <option value="Process Creation">Process Creation (ID 1)</option>
-                <option value="Network Connection">Network Connection (ID 3)</option>
-                <option value="File Creation">File Creation (ID 11)</option>
-                <option value="Registry Modification">Registry Modification (ID 13)</option>
-                <option value="Authentication">Authentication (ID 4624)</option>
-                <option value="PowerShell Execution">PowerShell Execution</option>
-              </select>
-            </div>
-
-            <!-- Severity Filter -->
-            <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-              <span class="text-slate-400">Severity:</span>
-              <select 
-                [(ngModel)]="selectedSeverity"
-                class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-                <option value="ALL">All Severities</option>
-                <option value="Critical">Critical</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-                <option value="Informational">Informational</option>
-              </select>
-            </div>
-
-            <!-- Endpoint Filter -->
-            <div class="flex items-center gap-1.5 bg-[#070b14] px-2.5 py-1 rounded-lg border border-[#1e2d47]">
-              <span class="text-slate-400">Endpoint:</span>
-              <select 
-                [(ngModel)]="selectedEndpoint"
-                class="bg-transparent text-slate-200 focus:outline-none cursor-pointer">
-                <option value="ALL">All Endpoints</option>
-                <option *ngFor="let ep of state.endpoints()" [value]="ep.hostname">{{ ep.hostname }}</option>
-              </select>
-            </div>
-
-            <button 
-              *ngIf="searchQuery || selectedCategory !== 'ALL' || selectedSeverity !== 'ALL' || selectedEndpoint !== 'ALL'"
-              (click)="resetFilters()"
-              class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors">
-              Reset Filters
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Events Telemetry Table -->
-      <div class="rounded-xl bg-[#0c1322] border border-[#1b263b] shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs font-mono">
-            <thead>
-              <tr class="bg-[#080d17] border-b border-slate-800 text-slate-400 text-[11px] font-semibold tracking-wider font-sans">
-                <th class="py-3 px-3">Timestamp (UTC)</th>
-                <th class="py-3 px-3">Event ID</th>
-                <th class="py-3 px-3">Hostname</th>
-                <th class="py-3 px-3">Category</th>
-                <th class="py-3 px-3">Process Name</th>
-                <th class="py-3 px-3">User</th>
-                <th class="py-3 px-3">Severity</th>
-                <th class="py-3 px-3">Associated Sigma Rule</th>
-                <th class="py-3 px-3 text-right font-sans">Actions</th>
+      <!-- Telemetry Event Grid -->
+      <div class="argus-table-wrap">
+        <div class="overflow-x-auto max-h-[600px]">
+          <table class="w-full text-left border-collapse">
+            <thead class="sticky top-0 z-10">
+              <tr>
+                <th class="argus-th">Timestamp</th>
+                <th class="argus-th">Endpoint</th>
+                <th class="argus-th">Event ID</th>
+                <th class="argus-th">Category</th>
+                <th class="argus-th">Process</th>
+                <th class="argus-th hidden lg:table-cell">User</th>
+                <th class="argus-th">Detection Status</th>
+                <th class="argus-th text-right">Severity</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-800/60">
-              <tr 
-                *ngFor="let evt of paginatedEvents()" 
-                (click)="openEventModal(evt)"
-                class="hover:bg-slate-800/40 transition-colors cursor-pointer group">
-                <td class="py-2.5 px-3 text-slate-400 text-[11px] whitespace-nowrap">{{ evt.timestamp }}</td>
-                <td class="py-2.5 px-3 text-sky-400 font-bold">{{ evt.eventId }}</td>
-                <td class="py-2.5 px-3 text-slate-200 font-semibold group-hover:text-sky-300">{{ evt.hostname }}</td>
-                <td class="py-2.5 px-3 font-sans">
-                  <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px]">
+            <tbody>
+              <tr
+                *ngFor="let evt of paginatedEvents()"
+                [attr.data-selected]="selectedEvent?.id === evt.id"
+                (click)="openEventInspector(evt)"
+                class="argus-tr cursor-pointer">
+                <td class="argus-td font-mono text-[11px] text-ink-secondary whitespace-nowrap" [title]="evt.timestamp">{{ formatTimestamp(evt.timestamp) }}</td>
+                <td class="argus-td font-mono text-xs font-semibold text-ink-primary whitespace-nowrap">{{ evt.hostname }}</td>
+                <td class="argus-td font-mono text-xs text-accent-text whitespace-nowrap">{{ evt.eventId }}</td>
+                <td class="argus-td">
+                  <span class="px-1.5 py-0.5 rounded text-[11px] bg-surface-secondary border border-line text-ink-secondary whitespace-nowrap">
                     {{ evt.category }}
                   </span>
                 </td>
-                <td class="py-2.5 px-3 font-bold" [ngClass]="evt.severity === 'Critical' ? 'text-red-400' : 'text-slate-200'">
-                  {{ evt.processName }}
-                </td>
-                <td class="py-2.5 px-3 text-slate-400 text-[11px]">{{ evt.user }}</td>
-                <td class="py-2.5 px-3 font-sans">
-                  <span 
-                    class="px-2 py-0.5 rounded text-[10px] font-semibold"
-                    [ngClass]="{
-                      'bg-red-500/20 text-red-300 border border-red-500/30': evt.severity === 'Critical',
-                      'bg-orange-500/20 text-orange-300 border border-orange-500/30': evt.severity === 'High',
-                      'bg-amber-500/20 text-amber-300 border border-amber-500/30': evt.severity === 'Medium',
-                      'bg-sky-500/20 text-sky-300 border border-sky-500/30': evt.severity === 'Low',
-                      'bg-slate-800 text-slate-400': evt.severity === 'Informational'
-                    }">
-                    {{ evt.severity }}
-                  </span>
-                </td>
-                <td class="py-2.5 px-3 font-sans">
-                  <div *ngIf="evt.associatedRuleName" class="text-amber-300 font-medium truncate max-w-xs text-[11px] flex items-center gap-1.5">
-                    <span class="font-mono text-sky-400 font-bold">{{ evt.associatedRuleId }}</span>
-                    <span>&bull;</span>
-                    <span class="truncate">{{ evt.associatedRuleName }}</span>
+                <td class="argus-td font-mono text-xs font-medium text-ink-primary whitespace-nowrap">{{ evt.processName }}</td>
+                <td class="argus-td hidden lg:table-cell font-mono text-[11px] text-ink-secondary whitespace-nowrap">{{ evt.user }}</td>
+                <td class="argus-td min-w-[180px] max-w-[260px]">
+                  <div *ngIf="evt.associatedRuleId" class="flex items-center gap-1.5 truncate text-xs" [title]="evt.associatedRuleName || ''">
+                    <span class="font-mono text-[11px] font-semibold text-accent-text shrink-0">{{ evt.associatedRuleId }}</span>
+                    <span class="text-ink-secondary truncate">{{ evt.associatedRuleName }}</span>
                   </div>
-                  <span *ngIf="!evt.associatedRuleName" class="text-slate-400 text-[11px]">
-                    Baseline telemetry
-                  </span>
+                  <span *ngIf="!evt.associatedRuleId" class="text-[11px] text-ink-muted">Baseline</span>
                 </td>
-                <td class="py-2.5 px-3 text-right font-sans">
-                  <button class="px-2 py-1 rounded bg-[#070b14] hover:bg-slate-800 text-slate-300 text-[10px] border border-slate-800">
-                    Inspect
-                  </button>
+                <td class="argus-td text-right">
+                  <app-severity-badge [severity]="evt.severity"></app-severity-badge>
                 </td>
               </tr>
 
               <tr *ngIf="paginatedEvents().length === 0">
-                <td colspan="9" class="py-12 text-center text-slate-400 text-xs font-sans">
-                  <app-icon name="search" [size]="24" classNames="mx-auto mb-2 text-slate-400"></app-icon>
-                  No events found matching the specified query or category filters.
+                <td colspan="8">
+                  <app-empty-state
+                    icon="terminal"
+                    title="No security events match your query"
+                    description="Adjust the category, severity, endpoint, or date window filters to inspect telemetry."
+                    actionLabel="Reset filters"
+                    (action)="resetFilters()">
+                  </app-empty-state>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <!-- Pagination -->
-        <div class="px-4 py-3 bg-[#080d17] border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 font-sans">
-          <div>
-            Showing {{ ((currentPage - 1) * pageSize) + 1 }} to {{ Math.min(currentPage * pageSize, filteredEvents().length) }} of {{ filteredEvents().length }} security events
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button 
-              [disabled]="currentPage === 1"
-              (click)="currentPage = currentPage - 1"
-              class="px-2.5 py-1 rounded bg-[#0e1626] border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition-colors">
-              Previous
-            </button>
-            <span class="px-2 font-mono text-slate-200">Page {{ currentPage }} of {{ totalPages() }}</span>
-            <button 
-              [disabled]="currentPage >= totalPages()"
-              (click)="currentPage = currentPage + 1"
-              class="px-2.5 py-1 rounded bg-[#0e1626] border border-slate-800 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-800 transition-colors">
-              Next
-            </button>
-          </div>
-        </div>
+        <app-pagination
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize"
+          [totalItems]="filteredEvents().length"
+          itemLabel="events"
+          (pageChange)="currentPage.set($event)">
+        </app-pagination>
       </div>
 
-      <!-- Complete Event Detail Modal / Slide-over -->
-      <div 
-        *ngIf="selectedEvent" 
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
-        <div class="bg-[#0e1626] border border-[#253755] rounded-xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-          <!-- Modal Header -->
-          <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-[#090d16]">
-            <div class="flex items-center gap-2.5">
-              <span 
-                class="px-2 py-0.5 rounded text-[10px] font-bold font-sans uppercase"
-                [ngClass]="selectedEvent.severity === 'Critical' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'">
-                {{ selectedEvent.severity }}
+      <!-- Event Side Inspector Panel -->
+      <app-side-panel
+        [open]="!!selectedEvent"
+        [title]="selectedEvent ? selectedEvent.processName + ' — Sysmon Event ' + selectedEvent.eventId : ''"
+        [subtitle]="selectedEvent ? selectedEvent.hostname + ' · ' + selectedEvent.timestamp : ''"
+        size="lg"
+        (close)="selectedEvent = null">
+        <ng-container *ngIf="selectedEvent as evt">
+          <!-- Severity & Category Row -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-line-subtle">
+            <div class="flex items-center gap-2">
+              <app-severity-badge [severity]="evt.severity"></app-severity-badge>
+              <span class="px-2 py-0.5 rounded text-[11px] bg-surface-secondary border border-line text-ink-secondary">
+                {{ evt.category }}
               </span>
-              <h3 class="text-sm font-bold font-mono text-slate-100">
-                Sysmon Event Record (ID: {{ selectedEvent.eventId }})
-              </h3>
+              <span
+                *ngIf="evt.isSimulated"
+                class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-accent-soft border border-accent-border text-accent-text">
+                SIMULATED
+              </span>
             </div>
-            <button (click)="selectedEvent = null" class="text-slate-400 hover:text-slate-100">
-              <app-icon name="x" [size]="16"></app-icon>
-            </button>
-          </div>
-
-          <!-- Modal Body -->
-          <div class="p-5 overflow-y-auto space-y-4 text-xs font-sans">
-            <!-- Event Header Metadata Grid -->
-            <div class="grid grid-cols-2 gap-3 p-3 rounded-lg bg-[#070b14] border border-slate-800 font-mono text-[11px]">
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Timestamp</span>
-                <span class="text-slate-200">{{ selectedEvent.timestamp }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Target Hostname</span>
-                <span class="text-sky-400 font-semibold">{{ selectedEvent.hostname }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Process ID (PID)</span>
-                <span class="text-slate-200">{{ selectedEvent.processId }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Parent PID (PPID)</span>
-                <span class="text-slate-200">{{ selectedEvent.parentProcessId || 'N/A' }} ({{ selectedEvent.parentProcessName || 'system' }})</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Security User Context</span>
-                <span class="text-slate-200">{{ selectedEvent.user }}</span>
-              </div>
-              <div>
-                <span class="text-slate-400 block text-[10px] font-sans">Telemetry Category</span>
-                <span class="text-emerald-400 font-semibold">{{ selectedEvent.category }}</span>
-              </div>
-            </div>
-
-            <!-- Command Line Execution Context -->
-            <div>
-              <label class="block text-slate-400 text-xs font-semibold mb-1">Process Execution Command Line</label>
-              <div class="p-3 rounded-lg bg-black/60 border border-slate-800 font-mono text-xs text-sky-200 break-all select-all">
-                {{ selectedEvent.commandLine }}
-              </div>
-            </div>
-
-            <!-- Image File Path -->
-            <div>
-              <label class="block text-slate-400 text-xs font-semibold mb-1">Binary Image Path</label>
-              <div class="p-2.5 rounded-lg bg-black/40 border border-slate-800 font-mono text-[11px] text-slate-300 break-all">
-                {{ selectedEvent.imagePath }}
-              </div>
-            </div>
-
-            <!-- Associated Sigma Detection Rule (if triggered) -->
-            <div *ngIf="selectedEvent.associatedRuleName" class="p-3 rounded-lg bg-amber-950/20 border border-amber-800/40 space-y-1.5">
-              <div class="flex items-center justify-between text-amber-300 font-semibold">
-                <span class="flex items-center gap-1.5">
-                  <app-icon name="file-code" [size]="14"></app-icon>
-                  <span>Matched Sigma Rule: {{ selectedEvent.associatedRuleName }}</span>
-                </span>
-                <span class="font-mono text-xs">{{ selectedEvent.associatedRuleId }}</span>
-              </div>
-              <div *ngIf="selectedEvent.mitreTechniqueId" class="text-[11px] text-slate-300">
-                Mapped MITRE ATT&amp;CK: <strong class="text-sky-300 font-mono">{{ selectedEvent.mitreTechniqueId }}</strong> ({{ selectedEvent.mitreTechniqueName }})
-              </div>
-            </div>
-
-            <!-- Related Incidents Navigation -->
-            <div class="pt-2 border-t border-slate-800 flex items-center justify-between">
-              <span class="text-slate-400 text-[11px]">Correlated in ARGUS threat database</span>
-              <a 
-                routerLink="/incidents" 
-                (click)="selectedEvent = null"
-                class="text-sky-400 hover:text-sky-300 text-xs font-medium flex items-center gap-1">
-                <span>View Correlated Incidents &rarr;</span>
-              </a>
-            </div>
-          </div>
-
-          <!-- Modal Footer -->
-          <div class="p-3 bg-[#090d16] border-t border-slate-800 flex justify-end">
-            <button 
+            <a
+              [routerLink]="['/endpoints', evt.endpointId]"
               (click)="selectedEvent = null"
-              class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium">
-              Close Details
-            </button>
+              class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+              <span>Inspect host</span>
+              <app-icon name="external-link" [size]="12"></app-icon>
+            </a>
           </div>
+
+          <!-- Technical Metadata -->
+          <div class="argus-panel-secondary p-3.5">
+            <dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Full Timestamp</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">{{ evt.timestamp }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Endpoint</dt>
+                <dd class="font-mono font-semibold text-ink-primary mt-0.5">{{ evt.hostname }} ({{ evt.endpointId }})</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Process ID (PID)</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">{{ evt.processId }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Parent Process ID (PPID)</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">
+                  {{ evt.parentProcessId || 'N/A' }}
+                  <span *ngIf="evt.parentProcessName" class="text-ink-secondary">({{ evt.parentProcessName }})</span>
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">User Context</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">{{ evt.user }}</dd>
+              </div>
+              <div>
+                <dt class="text-[11px] text-ink-secondary">Event Record ID</dt>
+                <dd class="font-mono text-ink-primary mt-0.5">{{ evt.id }} (Sysmon {{ evt.eventId }})</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Command Line -->
+          <div class="space-y-1.5">
+            <h4 class="text-xs font-semibold text-ink-primary">Command Line Arguments</h4>
+            <app-code-viewer [code]="evt.commandLine" language="command" title="Command Line"></app-code-viewer>
+          </div>
+
+          <!-- Executable Image Path -->
+          <div class="space-y-1.5">
+            <h4 class="text-xs font-semibold text-ink-primary">Executable Path</h4>
+            <app-code-viewer [code]="evt.imagePath" language="text" title="Image Path"></app-code-viewer>
+          </div>
+
+          <!-- Associated Detection Rule -->
+          <div *ngIf="evt.associatedRuleName" class="argus-panel p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-ink-primary">Associated Sigma Rule</span>
+              <span class="font-mono text-[11px] font-semibold text-accent-text">{{ evt.associatedRuleId }}</span>
+            </div>
+            <div class="text-xs text-ink-secondary">{{ evt.associatedRuleName }}</div>
+            <div *ngIf="evt.mitreTechniqueId" class="text-[11px] font-mono text-ink-secondary pt-1 border-t border-line-subtle">
+              MITRE ATT&amp;CK: <strong class="text-ink-primary">{{ evt.mitreTechniqueId }}</strong> &middot; {{ evt.mitreTechniqueName }}
+            </div>
+          </div>
+        </ng-container>
+
+        <div panel-footer class="flex items-center justify-between">
+          <a
+            routerLink="/incidents"
+            (click)="selectedEvent = null"
+            class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
+            <span>View correlated incidents</span>
+            <app-icon name="chevron-right" [size]="13"></app-icon>
+          </a>
+          <button
+            type="button"
+            (click)="selectedEvent = null"
+            class="px-3 py-1.5 rounded border border-line bg-surface hover:bg-surface-hover text-xs font-medium text-ink-primary transition-colors">
+            Close
+          </button>
         </div>
-      </div>
+      </app-side-panel>
     </div>
   `
 })
 export class EventsComponent {
   state = inject(SecurityStateService);
-  Math = Math;
 
-  searchQuery = '';
-  selectedCategory = 'ALL';
-  selectedSeverity = 'ALL';
-  selectedEndpoint = 'ALL';
+  searchQuery = signal<string>('');
+  selectedCategory = signal<string>('ALL');
+  selectedSeverity = signal<string>('ALL');
+  selectedEndpoint = signal<string>('ALL');
+  selectedDateRange = signal<string>('ALL');
 
-  currentPage = 1;
+  currentPage = signal<number>(1);
   pageSize = 12;
 
   selectedEvent: SecurityEvent | null = null;
 
   filteredEvents = computed(() => {
     let list = this.state.events();
-    const q = this.searchQuery.toLowerCase().trim();
+    const q = this.searchQuery().toLowerCase().trim();
 
     if (q) {
-      list = list.filter(e => 
-        e.commandLine.toLowerCase().includes(q) ||
-        e.processName.toLowerCase().includes(q) ||
-        e.hostname.toLowerCase().includes(q) ||
-        e.imagePath.toLowerCase().includes(q) ||
-        e.user.toLowerCase().includes(q) ||
-        (e.associatedRuleId && e.associatedRuleId.toLowerCase().includes(q)) ||
-        (e.associatedRuleName && e.associatedRuleName.toLowerCase().includes(q))
+      list = list.filter(
+        e =>
+          e.commandLine.toLowerCase().includes(q) ||
+          e.processName.toLowerCase().includes(q) ||
+          e.hostname.toLowerCase().includes(q) ||
+          e.imagePath.toLowerCase().includes(q) ||
+          e.user.toLowerCase().includes(q) ||
+          (e.associatedRuleId && e.associatedRuleId.toLowerCase().includes(q)) ||
+          (e.associatedRuleName && e.associatedRuleName.toLowerCase().includes(q))
       );
     }
 
-    if (this.selectedCategory !== 'ALL') {
-      list = list.filter(e => e.category === this.selectedCategory);
+    if (this.selectedCategory() !== 'ALL') {
+      list = list.filter(e => e.category === this.selectedCategory());
     }
 
-    if (this.selectedSeverity !== 'ALL') {
-      list = list.filter(e => e.severity === this.selectedSeverity);
+    if (this.selectedSeverity() !== 'ALL') {
+      list = list.filter(e => e.severity === this.selectedSeverity());
     }
 
-    if (this.selectedEndpoint !== 'ALL') {
-      list = list.filter(e => e.hostname === this.selectedEndpoint);
+    if (this.selectedEndpoint() !== 'ALL') {
+      list = list.filter(e => e.hostname === this.selectedEndpoint());
+    }
+
+    if (this.selectedDateRange() === 'TODAY') {
+      list = list.filter(e => e.timestamp.includes('2026-11-26') || e.timestamp.includes('2026-12'));
+    } else if (this.selectedDateRange() === 'PREVIOUS') {
+      list = list.filter(e => !e.timestamp.includes('2026-11-26'));
     }
 
     return list;
   });
 
-  totalPages = computed(() => Math.ceil(this.filteredEvents().length / this.pageSize) || 1);
-
   paginatedEvents = computed(() => {
-    const start = (this.currentPage - 1) * this.pageSize;
+    const start = (this.currentPage() - 1) * this.pageSize;
     return this.filteredEvents().slice(start, start + this.pageSize);
   });
 
-  openEventModal(evt: SecurityEvent): void {
+  hasActiveFilters(): boolean {
+    return (
+      Boolean(this.searchQuery()) ||
+      this.selectedCategory() !== 'ALL' ||
+      this.selectedSeverity() !== 'ALL' ||
+      this.selectedEndpoint() !== 'ALL' ||
+      this.selectedDateRange() !== 'ALL'
+    );
+  }
+
+  onSearchChange(v: string): void {
+    this.searchQuery.set(v);
+    this.currentPage.set(1);
+  }
+
+  onEndpointChange(v: string): void {
+    this.selectedEndpoint.set(v);
+    this.currentPage.set(1);
+  }
+
+  onCategoryChange(v: string): void {
+    this.selectedCategory.set(v);
+    this.currentPage.set(1);
+  }
+
+  onSeverityChange(v: string): void {
+    this.selectedSeverity.set(v);
+    this.currentPage.set(1);
+  }
+
+  onDateRangeChange(v: string): void {
+    this.selectedDateRange.set(v);
+    this.currentPage.set(1);
+  }
+
+  openEventInspector(evt: SecurityEvent): void {
     this.selectedEvent = evt;
   }
 
   resetFilters(): void {
-    this.searchQuery = '';
-    this.selectedCategory = 'ALL';
-    this.selectedSeverity = 'ALL';
-    this.selectedEndpoint = 'ALL';
-    this.currentPage = 1;
+    this.searchQuery.set('');
+    this.selectedCategory.set('ALL');
+    this.selectedSeverity.set('ALL');
+    this.selectedEndpoint.set('ALL');
+    this.selectedDateRange.set('ALL');
+    this.currentPage.set(1);
   }
 
   exportEventJson(): void {
@@ -380,6 +407,6 @@ export class EventsComponent {
     downloadAnchor.remove();
     this.state.showToast('Export Completed', 'Filtered telemetry exported as JSON archive.', 'success');
   }
+
+  formatTimestamp = formatCompactTimestamp;
 }
-
-

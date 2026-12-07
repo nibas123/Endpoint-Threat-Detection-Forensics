@@ -41,9 +41,10 @@ testem.log
 .DS_Store
 Thumbs.db
 
-# Agent tool mirrors
+# Agent tool mirrors & local caches
 .agents/
 .claude/
 .codex/
 .gemini/
+.impeccable/hook.cache.json
 
