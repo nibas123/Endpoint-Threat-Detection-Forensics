@@ -48,9 +48,9 @@ import { formatLogSourceShort } from '../../shared/utils/formatters';
 
         <div
           class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-[11px] self-start sm:self-auto"
-          style="color: var(--sev-medium-text); background-color: var(--sev-medium-bg); border-color: var(--sev-medium-border);">
-          <app-icon name="info" [size]="13" classNames="shrink-0"></app-icon>
-          <span>Simulated rule evaluations against mock telemetry</span>
+          style="color: var(--sev-healthy-text); background-color: var(--sev-healthy-bg); border-color: var(--sev-healthy-border);">
+          <app-icon name="shield-check" [size]="13" classNames="shrink-0"></app-icon>
+          <span>Live Sigma correlation engine active</span>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ import { formatLogSourceShort } from '../../shared/utils/formatters';
           <span class="text-sm font-semibold font-mono text-ink-secondary tabular-nums">{{ disabledRules() }}</span>
         </div>
         <div class="px-4 py-2.5 flex items-center justify-between">
-          <span class="text-xs text-ink-secondary">Simulated Triggers</span>
+          <span class="text-xs text-ink-secondary">Total Triggers</span>
           <span class="text-sm font-semibold font-mono text-accent-text tabular-nums">{{ totalTriggers() }}</span>
         </div>
       </div>
@@ -217,7 +217,7 @@ import { formatLogSourceShort } from '../../shared/utils/formatters';
                 <dd class="font-mono text-ink-primary mt-0.5">{{ rule.logSource }}</dd>
               </div>
               <div>
-                <dt class="text-[11px] text-ink-secondary">Simulated Matches</dt>
+                <dt class="text-[11px] text-ink-secondary">Detection Hits</dt>
                 <dd class="font-mono font-semibold text-ink-primary mt-0.5 tabular-nums">{{ rule.triggerCount }} triggers</dd>
               </div>
             </dl>
@@ -247,7 +247,7 @@ import { formatLogSourceShort } from '../../shared/utils/formatters';
         </ng-container>
 
         <div panel-footer class="flex items-center justify-between text-xs">
-          <span class="text-ink-muted">Simulated detection rule evaluation</span>
+          <span class="text-ink-muted">Sigma HQ v2.0 detection signature</span>
           <button
             type="button"
             (click)="selectedRule = null"

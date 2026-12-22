@@ -15,10 +15,35 @@ export function formatOsShort(os: string): string {
     .trim();
 }
 
+export function formatUtcTimestamp(ts: string | null | undefined): string {
+  if (!ts) return '';
+  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+UTC$/i.test(ts)) {
+    return ts;
+  }
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+}
+
 export function formatCompactTimestamp(ts: string): string {
-  // Trim trailing seconds and UTC suffix for dense table columns while retaining full timestamp on hover
-  const match = ts.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})(?::\d{2})?(?:\s+UTC)?$/i);
-  return match ? match[1] : ts;
+  const normalized = formatUtcTimestamp(ts);
+  const match = normalized.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})(?::\d{2})?(?:\s+UTC)?$/i);
+  return match ? match[1] : normalized;
+}
+
+export function formatRelativeTime(ts: string | null | undefined): string {
+  if (!ts) return 'Just now';
+  if (/ago|just now/i.test(ts)) return ts;
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  if (diffSec < 15) return 'Just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
 }
 
 export function formatLogSourceShort(source: string): string {

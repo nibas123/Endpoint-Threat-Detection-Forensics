@@ -142,11 +142,6 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
                 class="argus-tr cursor-pointer">
                 <td class="argus-td font-mono text-xs font-semibold text-accent-text whitespace-nowrap">
                   <span>{{ inc.incidentNumber }}</span>
-                  <span
-                    *ngIf="inc.isSimulated"
-                    class="ml-1.5 px-1.5 py-0.2 rounded text-[9.5px] font-mono bg-accent-soft border border-accent-border text-accent-text">
-                    SIM
-                  </span>
                 </td>
                 <td class="argus-td min-w-[200px] max-w-[300px]">
                   <div class="text-xs font-medium text-ink-primary truncate">{{ inc.title }}</div>

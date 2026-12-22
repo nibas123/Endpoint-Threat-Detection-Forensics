@@ -37,7 +37,7 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
             Security Events
           </h1>
           <p class="text-[13px] text-ink-secondary mt-1">
-            Simulated Windows Sysmon event stream, command-line audit records, and rule matches.
+            Windows Sysmon event stream, command-line audit records, and Sigma rule matches.
           </p>
         </div>
 
@@ -103,7 +103,7 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
             aria-label="Filter by date range"
             class="argus-input px-2.5 py-1.5 text-xs cursor-pointer">
             <option value="ALL">Window: All Time</option>
-            <option value="TODAY">Window: Nov 26 (Latest)</option>
+            <option value="TODAY">Window: Latest (24h)</option>
             <option value="PREVIOUS">Window: Prior Days</option>
           </select>
 
@@ -199,11 +199,6 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
               <app-severity-badge [severity]="evt.severity"></app-severity-badge>
               <span class="px-2 py-0.5 rounded text-[11px] bg-surface-secondary border border-line text-ink-secondary">
                 {{ evt.category }}
-              </span>
-              <span
-                *ngIf="evt.isSimulated"
-                class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-accent-soft border border-accent-border text-accent-text">
-                SIMULATED
               </span>
             </div>
             <a
@@ -335,10 +330,11 @@ export class EventsComponent {
       list = list.filter(e => e.hostname === this.selectedEndpoint());
     }
 
+    const todayPrefix = new Date().toISOString().slice(0, 10);
     if (this.selectedDateRange() === 'TODAY') {
-      list = list.filter(e => e.timestamp.includes('2026-11-26') || e.timestamp.includes('2026-12'));
+      list = list.filter(e => e.timestamp.includes(todayPrefix) || e.timestamp.includes('2026-11-26'));
     } else if (this.selectedDateRange() === 'PREVIOUS') {
-      list = list.filter(e => !e.timestamp.includes('2026-11-26'));
+      list = list.filter(e => !e.timestamp.includes(todayPrefix) && !e.timestamp.includes('2026-11-26'));
     }
 
     return list;

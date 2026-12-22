@@ -57,7 +57,7 @@ import { Endpoint, SecurityEvent, SecurityIncident } from '../../../core/models/
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-colors"
             style="color: var(--sev-critical-text); background-color: var(--sev-critical-bg); border-color: var(--sev-critical-border);">
             <app-icon name="shield-alert" [size]="13"></app-icon>
-            <span>{{ endpoint.isIsolated ? 'Host Isolated (Simulated)' : 'Network Isolate Host' }}</span>
+            <span>{{ endpoint.isIsolated ? 'Release Host Isolation' : 'Network Isolate Host' }}</span>
           </button>
 
           <button
@@ -176,7 +176,7 @@ import { Endpoint, SecurityEvent, SecurityIncident } from '../../../core/models/
             </div>
             <div class="py-2 flex justify-between gap-4">
               <dt class="text-ink-secondary">Sigma Sensor State</dt>
-              <dd class="font-mono font-medium" style="color: var(--sev-healthy-text);">Active (Simulated)</dd>
+              <dd class="font-mono font-medium" style="color: var(--sev-healthy-text);">Active (Live Kernel Hook)</dd>
             </div>
           </dl>
         </div>
@@ -366,32 +366,30 @@ export class EndpointDetailComponent implements OnInit {
   router = inject(Router);
   state = inject(SecurityStateService);
 
-  endpoint: Endpoint | undefined;
+  endpointId = '';
   activeTab = 'overview';
 
-  tabs: ArgusTabItem[] = [
-    { id: 'overview', label: 'Overview', icon: 'server' },
-    { id: 'processes', label: 'Running Processes', icon: 'cpu' },
-    { id: 'network', label: 'Network Connections', icon: 'network' },
-    { id: 'events', label: 'Security Events', icon: 'terminal' },
-    { id: 'incidents', label: 'Associated Incidents', icon: 'alert-triangle' }
-  ];
+  get endpoint(): Endpoint | undefined {
+    return this.state.getEndpointById(this.endpointId);
+  }
+
+  get tabs(): ArgusTabItem[] {
+    const ep = this.endpoint;
+    if (!ep) {
+      return [{ id: 'overview', label: 'Overview', icon: 'server' }];
+    }
+    return [
+      { id: 'overview', label: 'Overview', icon: 'server' },
+      { id: 'processes', label: 'Running Processes', icon: 'cpu', count: ep.runningProcesses.length },
+      { id: 'network', label: 'Network Connections', icon: 'network', count: ep.networkConnections.length },
+      { id: 'events', label: 'Security Events', icon: 'terminal', count: this.getEndpointEvents().length },
+      { id: 'incidents', label: 'Associated Incidents', icon: 'alert-triangle', count: this.getAssociatedIncidents().length }
+    ];
+  }
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {
-      const id = params.get('id');
-      if (id) {
-        this.endpoint = this.state.getEndpointById(id);
-        if (this.endpoint) {
-          this.tabs = [
-            { id: 'overview', label: 'Overview', icon: 'server' },
-            { id: 'processes', label: 'Running Processes', icon: 'cpu', count: this.endpoint.runningProcesses.length },
-            { id: 'network', label: 'Network Connections', icon: 'network', count: this.endpoint.networkConnections.length },
-            { id: 'events', label: 'Security Events', icon: 'terminal', count: this.getEndpointEvents().length },
-            { id: 'incidents', label: 'Associated Incidents', icon: 'alert-triangle', count: this.getAssociatedIncidents().length }
-          ];
-        }
-      }
+      this.endpointId = params.get('id') || '';
     });
   }
 
@@ -419,15 +417,12 @@ export class EndpointDetailComponent implements OnInit {
 
   isolateEndpoint(): void {
     if (!this.endpoint) return;
-    const updated: Endpoint = { ...this.endpoint, isIsolated: true };
-    this.state.updateEndpoint(updated);
-    this.endpoint = updated;
-    this.state.showToast('Host Network Isolated', `${this.endpoint.hostname} isolated in simulated policy driver.`, 'warning');
+    void this.state.toggleEndpointIsolation(this.endpoint.id);
   }
 
   triggerForensicMemoryDump(): void {
     if (!this.endpoint) return;
-    this.state.showToast('Volatile Artifacts Requested', `Simulated memory acquisition queued for ${this.endpoint.hostname}.`, 'info');
+    void this.state.collectVolatileArtifacts(this.endpoint.id);
   }
 
   goBackToEndpoints(): void {

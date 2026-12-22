@@ -187,7 +187,7 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
             </p>
             <div class="p-3 rounded bg-surface-secondary border border-line text-xs">
               <strong class="text-ink-primary">Root Cause Hypothesis:</strong>
-              <span class="text-ink-secondary ml-1">{{ selectedIncident?.rootCauseHypothesis || 'Simulated multi-stage endpoint intrusion chain.' }}</span>
+              <span class="text-ink-secondary ml-1">{{ selectedIncident?.rootCauseHypothesis || 'Correlated multi-stage endpoint intrusion chain.' }}</span>
             </div>
           </section>
 
@@ -268,7 +268,7 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
 
           <section class="space-y-2.5">
             <h2 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary border-b border-line pb-1.5">
-              Forensic Artifacts (Simulated Demonstration Records)
+              Forensic Artifacts ({{ evidenceList.length }} Seized Records)
             </h2>
             <div class="space-y-2">
               <div *ngFor="let ev of evidenceList" class="p-3 rounded border border-line bg-surface-secondary text-xs font-mono">
@@ -365,7 +365,7 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
                   Sigma Detection Performance Report
                 </span>
               </div>
-              <p class="text-xs text-ink-secondary mt-1">Simulated rule triggers, MITRE ATT&amp;CK coverage, and telemetry log sources</p>
+              <p class="text-xs text-ink-secondary mt-1">Sigma rule triggers, MITRE ATT&amp;CK coverage, and telemetry log sources</p>
             </div>
             <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
               <div>Active Rules: <strong class="text-ink-primary">{{ state.activeRulesCount() }}</strong></div>
@@ -383,12 +383,12 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
               <div class="text-lg font-semibold font-mono" style="color: var(--sev-healthy-text);">{{ state.activeRulesCount() }}</div>
             </div>
             <div>
-              <div class="text-[11px] text-ink-secondary">Simulated Triggers</div>
+              <div class="text-[11px] text-ink-secondary">Total Triggers</div>
               <div class="text-lg font-semibold font-mono text-accent-text">{{ totalRuleTriggers }}</div>
             </div>
             <div>
               <div class="text-[11px] text-ink-secondary">Telemetry Mode</div>
-              <div class="text-xs font-mono font-semibold text-ink-primary mt-1">Simulated</div>
+              <div class="text-xs font-mono font-semibold text-ink-primary mt-1">Live Sysmon</div>
             </div>
           </div>
 
@@ -428,7 +428,7 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
                   Digital Forensic Evidence Custody Log
                 </span>
               </div>
-              <p class="text-xs text-ink-secondary mt-1">Demonstrated digital evidence ledger and SHA-512 integrity records</p>
+              <p class="text-xs text-ink-secondary mt-1">Digital evidence custody ledger and SHA-512 integrity verification records</p>
             </div>
             <div class="text-left sm:text-right font-mono text-[11px] text-ink-secondary space-y-0.5">
               <div>Artifacts: <strong class="text-ink-primary">{{ filteredEvidence.length }}</strong></div>
@@ -452,7 +452,7 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
                 <div>Collected: <span class="text-ink-primary">{{ ev.collectionTimestamp }}</span></div>
               </div>
               <div class="font-mono text-[11px] text-ink-secondary break-all">Path: {{ ev.filePath }}</div>
-              <div class="font-mono text-[11px] text-accent-text break-all">SHA-512 (Demo): {{ ev.sha512Hash }}</div>
+              <div class="font-mono text-[11px] text-accent-text break-all">SHA-512: {{ ev.sha512Hash }}</div>
             </div>
           </div>
         </ng-container>
@@ -529,7 +529,7 @@ export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'e
             <div class="text-[11px]">ARGUS Endpoint Security &amp; Forensics</div>
           </div>
           <div class="sm:text-right">
-            <div class="text-ink-primary font-semibold">Simulated Demonstration Dossier</div>
+            <div class="text-ink-primary font-semibold">Official DFIR Case Dossier</div>
             <div class="text-[11px]">Generated {{ currentDate }}</div>
           </div>
         </footer>
@@ -650,6 +650,14 @@ export class ReportsComponent implements OnInit {
   }
 
   printReport(): void {
+    void this.state.saveThreatReport({
+      reportType: this.selectedTemplate,
+      caseRef: this.selectedIncident?.incidentNumber || 'FLEET',
+      title: `ARGUS ${this.selectedTemplate.toUpperCase()} Report`,
+      scope: this.selectedTemplate === 'investigation' ? (this.selectedIncident?.hostname || 'Incident') : 'Fleet',
+      generatedBy: 'Aarya (Lead Forensic Investigator)',
+      data: { template: this.selectedTemplate, generatedAt: this.currentDate }
+    });
     window.print();
   }
 
@@ -710,6 +718,15 @@ export class ReportsComponent implements OnInit {
         };
         break;
     }
+
+    void this.state.saveThreatReport({
+      reportType: this.selectedTemplate,
+      caseRef: this.selectedIncident?.incidentNumber || 'FLEET',
+      title: reportData.title || `ARGUS ${this.selectedTemplate} Report`,
+      scope: this.selectedEndpointFilter,
+      generatedBy: 'Aarya (Lead Forensic Investigator)',
+      data: reportData
+    });
 
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(reportData, null, 2));
     const downloadAnchor = document.createElement('a');

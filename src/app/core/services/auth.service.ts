@@ -1,8 +1,12 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { User } from '@supabase/supabase-js';
+import { SupabaseService } from './supabase.service';
 
 export interface AuthUser {
+  id?: string;
   username: string;
+  email?: string;
   displayName: string;
   role: string;
   clearanceLevel: string;
@@ -15,84 +19,123 @@ export interface AuthUser {
 })
 export class AuthService {
   private readonly STORAGE_KEY = 'argus_session_user';
-
-  // Hardcoded Investigator Credentials
-  private readonly VALID_CREDENTIALS = [
-    {
-      username: 'aarya',
-      password: 'password123',
-      user: {
-        username: 'aarya',
-        displayName: 'Aarya',
-        role: 'Lead Forensic Investigator',
-        clearanceLevel: 'Top Secret / Special Access (TS-SCI)',
-        department: 'Digital Forensics & Incident Response (DFIR)',
-        avatarInitials: 'AS'
-      }
-    },
-    {
-      username: 'aarya',
-      password: 'argus2026',
-      user: {
-        username: 'aarya',
-        displayName: 'Aarya',
-        role: 'Lead Forensic Investigator',
-        clearanceLevel: 'Top Secret / Special Access (TS-SCI)',
-        department: 'Digital Forensics & Incident Response (DFIR)',
-        avatarInitials: 'AS'
-      }
-    },
-    {
-      username: 'admin',
-      password: 'admin',
-      user: {
-        username: 'admin',
-        displayName: 'Aarya (Admin)',
-        role: 'SOC Platform Administrator',
-        clearanceLevel: 'Tier 3 SOC Analyst',
-        department: 'Security Operations Center',
-        avatarInitials: 'AA'
-      }
-    }
-  ];
+  private readonly SUPABASE_TOKEN_KEY = 'sb-xyezqajnjmnlfqjlylbk-auth-token';
+  private supabase = inject(SupabaseService);
+  private router = inject(Router);
 
   readonly currentUser = signal<AuthUser | null>(this.getStoredUser());
-  readonly isAuthenticated = signal<boolean>(this.getStoredUser() !== null);
+  readonly isAuthenticated = signal<boolean>(this.hasValidLocalSession());
 
-  constructor(private router: Router) {}
+  constructor() {
+    this.restoreSupabaseSession();
 
-  login(usernameInput: string, passwordInput: string): { success: boolean; message?: string } {
-    const trimmedUser = usernameInput.trim().toLowerCase();
-    const match = this.VALID_CREDENTIALS.find(
-      c => c.username.toLowerCase() === trimmedUser && c.password === passwordInput
-    );
-
-    if (match) {
-      this.currentUser.set(match.user);
-      this.isAuthenticated.set(true);
-      try {
-        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(match.user));
-      } catch (e) {
-        // Fallback for storage restrictions
+    this.supabase.client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        const mapped = this.mapSupabaseUser(session.user);
+        this.persistUser(mapped);
+      } else if (_event === 'SIGNED_OUT') {
+        this.clearStoredUser();
       }
-      return { success: true };
+    });
+  }
+
+  async login(usernameInput: string, passwordInput: string): Promise<{ success: boolean; message?: string }> {
+    const email = this.resolveEmail(usernameInput);
+    const { data, error } = await this.supabase.client.auth.signInWithPassword({
+      email,
+      password: passwordInput
+    });
+
+    if (error || !data.user) {
+      return {
+        success: false,
+        message: 'Invalid analyst credentials. Verify your username and clearance passkey.'
+      };
     }
 
-    return { 
-      success: false, 
-      message: 'Invalid analyst credentials. Check username and security clearance key.' 
+    const mapped = this.mapSupabaseUser(data.user);
+    this.persistUser(mapped);
+    return { success: true };
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await this.supabase.client.auth.signOut();
+    } catch {
+      // Proceed with local cleanup even if network call fails
+    }
+    this.clearStoredUser();
+    this.router.navigate(['/login']);
+  }
+
+  private async restoreSupabaseSession(): Promise<void> {
+    try {
+      const { data } = await this.supabase.client.auth.getSession();
+      if (data.session?.user) {
+        this.persistUser(this.mapSupabaseUser(data.session.user));
+      } else if (this.isAuthenticated()) {
+        this.clearStoredUser();
+      }
+    } catch {
+      // Keep existing state if offline
+    }
+  }
+
+  private resolveEmail(input: string): string {
+    const trimmed = input.trim().toLowerCase();
+    if (trimmed.includes('@')) {
+      return trimmed;
+    }
+    return `${trimmed}@argus.sec`;
+  }
+
+  private mapSupabaseUser(user: User): AuthUser {
+    const meta = (user.user_metadata || {}) as Record<string, string>;
+    const appMeta = (user.app_metadata || {}) as Record<string, string>;
+    const username = (user.email || 'analyst').split('@')[0];
+    const displayName = meta['display_name'] || (username.charAt(0).toUpperCase() + username.slice(1));
+
+    return {
+      id: user.id,
+      username,
+      email: user.email,
+      displayName,
+      role: appMeta['role'] || 'Lead Forensic Investigator',
+      clearanceLevel: appMeta['clearance_level'] || 'Top Secret / Special Access (TS-SCI)',
+      department: meta['department'] || 'Digital Forensics & Incident Response (DFIR)',
+      avatarInitials: meta['avatar_initials'] || displayName.slice(0, 2).toUpperCase()
     };
   }
 
-  logout(): void {
+  private persistUser(user: AuthUser): void {
+    this.currentUser.set(user);
+    this.isAuthenticated.set(true);
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(user));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private clearStoredUser(): void {
     this.currentUser.set(null);
     this.isAuthenticated.set(false);
     try {
       localStorage.removeItem(this.STORAGE_KEY);
-    } catch (e) {
+    } catch {
       // Ignore
     }
-    this.router.navigate(['/login']);
+  }
+
+  private hasValidLocalSession(): boolean {
+    try {
+      return (
+        this.getStoredUser() !== null &&
+        localStorage.getItem(this.SUPABASE_TOKEN_KEY) !== null
+      );
+    } catch {
+      return false;
+    }
   }
 
   private getStoredUser(): AuthUser | null {
@@ -101,7 +144,7 @@ export class AuthService {
       if (stored) {
         return JSON.parse(stored);
       }
-    } catch (e) {
+    } catch {
       // Ignore
     }
     return null;

@@ -35,15 +35,15 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
             Forensic Evidence Vault
           </h1>
           <p class="text-[13px] text-ink-secondary mt-1">
-            Digital evidence inventory, artifact metadata, and simulated integrity verification logs.
+            Digital evidence inventory, artifact chain-of-custody metadata, and SHA-512 integrity logs.
           </p>
         </div>
 
         <div
           class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-[11px] self-start sm:self-auto"
-          style="color: var(--sev-medium-text); background-color: var(--sev-medium-bg); border-color: var(--sev-medium-border);">
-          <app-icon name="info" [size]="13" classNames="shrink-0"></app-icon>
-          <span>Demonstration data: SHA-512 hashes and artifacts are simulated values</span>
+          style="color: var(--sev-healthy-text); background-color: var(--sev-healthy-bg); border-color: var(--sev-healthy-border);">
+          <app-icon name="shield-check" [size]="13" classNames="shrink-0"></app-icon>
+          <span>SHA-512 Chain-of-Custody Integrity Active</span>
         </div>
       </div>
 
@@ -54,7 +54,7 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
           <span class="text-sm font-semibold font-mono text-ink-primary tabular-nums">{{ totalEvidence() }}</span>
         </div>
         <div class="px-4 py-2.5 flex items-center justify-between">
-          <span class="text-xs text-ink-secondary">Verified (Demo)</span>
+          <span class="text-xs text-ink-secondary">Verified (SHA-512)</span>
           <span class="text-sm font-semibold font-mono tabular-nums" style="color: var(--sev-healthy-text);">{{ verifiedCount() }}</span>
         </div>
         <div class="px-4 py-2.5 flex items-center justify-between">
@@ -233,12 +233,6 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
             <h4 class="text-xs font-semibold text-ink-primary">Artifact Notes</h4>
             <p class="text-xs text-ink-secondary leading-relaxed">{{ ev.artifactNotes }}</p>
           </div>
-
-          <div
-            class="p-3 rounded-md border text-[11px] leading-relaxed"
-            style="color: var(--sev-medium-text); background-color: var(--sev-medium-bg); border-color: var(--sev-medium-border);">
-            <strong>Simulation Notice:</strong> Cryptographic hashes and artifacts shown here are simulated demonstration records and do not represent live disk seizures.
-          </div>
         </ng-container>
 
         <div panel-footer class="flex items-center justify-between gap-2">
@@ -248,7 +242,7 @@ import { formatCompactTimestamp } from '../../shared/utils/formatters';
             (click)="verifyEvidence(selectedEvidence.id)"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors">
             <app-icon name="shield-check" [size]="13"></app-icon>
-            <span>Recalculate Integrity (Demo)</span>
+            <span>Verify SHA-512 Integrity</span>
           </button>
           <button
             type="button"

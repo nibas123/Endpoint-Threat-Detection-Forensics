@@ -107,34 +107,10 @@ import { ThemeSwitcherComponent } from '../../shared/components/ui/theme-switche
               <span>{{ isLoading ? 'Verifying...' : 'Sign in' }}</span>
             </button>
           </form>
-
-          <!-- Presentation Demo Quick Access -->
-          <div class="pt-3.5 border-t border-line-subtle space-y-2">
-            <div class="flex items-center justify-between text-[11px] text-ink-secondary">
-              <span>Demo credentials</span>
-              <span class="font-mono text-[10.5px] text-ink-muted">1-click fill</span>
-            </div>
-
-            <button
-              type="button"
-              (click)="quickFill('aarya', 'password123')"
-              class="w-full p-2.5 rounded-md bg-surface-secondary hover:bg-surface-hover border border-line text-left transition-colors flex items-center justify-between group">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-6 h-6 rounded-full bg-accent-soft border border-accent-border text-accent-text flex items-center justify-center font-mono font-semibold text-[10px] shrink-0">
-                  AS
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-medium text-ink-primary truncate">Aarya &middot; Lead Investigator</div>
-                  <div class="text-[10.5px] font-mono text-ink-secondary truncate">aarya / password123</div>
-                </div>
-              </div>
-              <app-icon name="chevron-right" [size]="14" classNames="text-ink-muted group-hover:text-ink-primary transition-colors"></app-icon>
-            </button>
-          </div>
         </div>
 
         <p class="text-[11px] text-center text-ink-muted mt-4 leading-relaxed">
-          Simulated telemetry console for endpoint threat detection and forensic analysis.
+          Authorized DFIR personnel only. All console actions are cryptographically logged.
         </p>
       </div>
 
@@ -159,7 +135,7 @@ export class LoginComponent {
   isLoading = false;
   errorMessage = '';
 
-  onSubmit(): void {
+  async onSubmit(): Promise<void> {
     if (!this.username || !this.password) {
       this.errorMessage = 'Enter both analyst username and passkey.';
       return;
@@ -168,27 +144,20 @@ export class LoginComponent {
     this.isLoading = true;
     this.errorMessage = '';
 
-    setTimeout(() => {
-      const res = this.auth.login(this.username, this.password);
-      this.isLoading = false;
+    const res = await this.auth.login(this.username, this.password);
+    this.isLoading = false;
 
-      if (res.success) {
-        this.state.showToast(
-          'Authenticated',
-          `Signed in as ${this.auth.currentUser()?.displayName}.`,
-          'success'
-        );
-        const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/';
-        this.router.navigateByUrl(returnUrl);
-      } else {
-        this.errorMessage = res.message || 'Authentication failed.';
-      }
-    }, 250);
-  }
-
-  quickFill(u: string, p: string): void {
-    this.username = u;
-    this.password = p;
-    this.onSubmit();
+    if (res.success) {
+      void this.state.refreshFromDatabase();
+      this.state.showToast(
+        'Authenticated',
+        `Signed in as ${this.auth.currentUser()?.displayName}.`,
+        'success'
+      );
+      const returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/';
+      this.router.navigateByUrl(returnUrl);
+    } else {
+      this.errorMessage = res.message || 'Authentication failed.';
+    }
   }
 }

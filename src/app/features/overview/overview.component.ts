@@ -121,7 +121,7 @@ import { formatOsShort } from '../../shared/utils/formatters';
           <div>
             <h2 class="text-sm font-semibold text-ink-primary">Threat Activity</h2>
             <p class="text-xs text-ink-secondary mt-0.5">
-              Simulated Sigma-evaluated alert distribution across severity levels ({{ selectedTimeframe() }}).
+              Sigma-evaluated alert distribution across severity levels ({{ selectedTimeframe() }}).
             </p>
           </div>
           <div class="flex items-center gap-3 text-[11px] text-ink-secondary font-mono">
@@ -313,7 +313,7 @@ import { formatOsShort } from '../../shared/utils/formatters';
           <div class="px-4 py-3 border-b border-line flex items-center justify-between">
             <div>
               <h2 class="text-sm font-semibold text-ink-primary">Recent Security Events</h2>
-              <p class="text-xs text-ink-secondary mt-0.5">Live simulated Windows Sysmon telemetry feed</p>
+              <p class="text-xs text-ink-secondary mt-0.5">Live Windows Sysmon telemetry feed</p>
             </div>
             <a routerLink="/events" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
               <span>Event explorer</span>
@@ -353,7 +353,7 @@ import { formatOsShort } from '../../shared/utils/formatters';
           <div class="px-4 py-3 border-b border-line flex items-center justify-between">
             <div>
               <h2 class="text-sm font-semibold text-ink-primary">Top Triggered Sigma Rules</h2>
-              <p class="text-xs text-ink-secondary mt-0.5">Simulated detection signature hit frequency</p>
+              <p class="text-xs text-ink-secondary mt-0.5">Detection signature hit frequency</p>
             </div>
             <a routerLink="/rules" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
               <span>Rule library</span>

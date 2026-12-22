@@ -67,7 +67,7 @@ export const routes: Routes = [
       {
         path: 'sim',
         loadComponent: () => import('./features/simulation/simulation-lab.component').then(m => m.SimulationLabComponent),
-        title: 'ARGUS | Endpoint Attack Simulation Lab'
+        title: 'ARGUS | Telemetry Replay & Sensor Validation'
       }
     ]
   },

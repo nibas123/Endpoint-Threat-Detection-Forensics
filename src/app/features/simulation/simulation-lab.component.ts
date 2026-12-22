@@ -14,45 +14,46 @@ import { SimulationScenario } from '../../core/models/security.models';
   imports: [CommonModule, RouterModule, FormsModule, IconComponent, SeverityBadgeComponent, EmptyStateComponent],
   template: `
     <div class="space-y-5">
-      <!-- Lab Header & Safety Notice -->
+      <!-- Lab Header -->
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 pb-4 border-b border-line">
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-[22px] font-semibold text-ink-primary tracking-tight leading-tight">
-              Endpoint Attack Simulation Lab
+              Telemetry Replay &amp; Sensor Validation
             </h1>
             <span class="px-2 py-0.5 rounded text-[10.5px] font-mono bg-accent-soft border border-accent-border text-accent-text">
-              /sim
+              Sigma Pipeline
             </span>
           </div>
           <p class="text-[13px] text-ink-secondary mt-1">
-            Controlled synthetic telemetry generator for validating Sigma detection rules, incident correlation, timeline reconstruction, and evidence capture.
+            Replay endpoint telemetry sequences to validate active Sigma detection rules, incident correlation, and SHA-512 evidence archival.
           </p>
         </div>
 
-        <a
-          routerLink="/"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors self-start lg:self-auto">
-          <app-icon name="layout-grid" [size]="13" classNames="text-ink-secondary"></app-icon>
-          <span>Return to Overview</span>
-        </a>
-      </div>
+        <div class="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            (click)="state.launchTwoAttackSequence()"
+            [disabled]="state.isSimulating()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <app-icon name="play" [size]="13"></app-icon>
+            <span>{{ state.isRunningBatchAttacks() ? 'Running Dual Sequence...' : 'Run Both Attacks (1 + 2)' }}</span>
+          </button>
 
-      <!-- Explicit Simulation Boundary Banner -->
-      <div
-        class="px-3.5 py-2.5 rounded-md border text-xs flex items-center gap-2.5"
-        style="color: var(--sev-medium-text); background-color: var(--sev-medium-bg); border-color: var(--sev-medium-border);">
-        <app-icon name="info" [size]="14" classNames="shrink-0"></app-icon>
-        <span>
-          <strong>Simulated Testing Environment:</strong> Events generated here are frontend-only synthetic telemetry. No real OS commands, registry edits, process injections, or memory dumps are executed.
-        </span>
+          <a
+            routerLink="/"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-surface hover:bg-surface-hover border border-line text-ink-primary text-xs font-medium transition-colors">
+            <app-icon name="layout-grid" [size]="13" classNames="text-ink-secondary"></app-icon>
+            <span>Return to Overview</span>
+          </a>
+        </div>
       </div>
 
       <!-- Scenario Selector Strip (5 Scenarios) -->
       <div class="space-y-2">
         <div class="flex items-center justify-between text-xs text-ink-secondary">
-          <span class="font-semibold uppercase tracking-wider text-[11px]">Select Attack Scenario</span>
-          <span class="font-mono text-[11px]">5 Scenarios Available</span>
+          <span class="font-semibold uppercase tracking-wider text-[11px]">Select Telemetry Sequence</span>
+          <span class="font-mono text-[11px]">5 Sequences Available</span>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -106,7 +107,7 @@ import { SimulationScenario } from '../../core/models/security.models';
               (click)="startOrResume()"
               class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors">
               <app-icon name="play" [size]="13"></app-icon>
-              <span>{{ state.isSimulationPaused() ? 'Resume' : 'Start Simulation' }}</span>
+              <span>{{ state.isSimulationPaused() ? 'Resume' : 'Start Replay' }}</span>
             </button>
 
             <button
@@ -177,10 +178,10 @@ import { SimulationScenario } from '../../core/models/security.models';
                 class="w-2 h-2 rounded-full animate-pulse"
                 style="background-color: var(--sev-healthy-dot);">
               </span>
-              <h2 class="text-xs font-semibold text-ink-primary">Simulated Event Stream</h2>
+              <h2 class="text-xs font-semibold text-ink-primary">Live Telemetry Stream</h2>
             </div>
             <span class="font-mono text-[11px] text-ink-secondary tabular-nums">
-              {{ state.liveSimulatedEvents().length }} events emitted
+              {{ state.liveSimulatedEvents().length }} events ingested
             </span>
           </div>
 
@@ -210,8 +211,8 @@ import { SimulationScenario } from '../../core/models/security.models';
             <app-empty-state
               *ngIf="state.liveSimulatedEvents().length === 0"
               icon="play"
-              title="Ready to simulate"
-              description="Click Start Simulation or Step (+1) above to emit simulated Windows telemetry.">
+              title="Ready for telemetry replay"
+              description="Click Start Replay or Step (+1) above to ingest Windows Sysmon telemetry into the detection pipeline.">
             </app-empty-state>
           </div>
         </section>
@@ -245,6 +246,31 @@ import { SimulationScenario } from '../../core/models/security.models';
             </a>
           </div>
 
+          <!-- Persisted Incidents Created in Session -->
+          <div
+            *ngIf="state.createdReplayIncidents().length > 0"
+            class="argus-panel p-4 space-y-2.5 border-[color:var(--sev-critical-border)]">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Persisted Incidents ({{ state.createdReplayIncidents().length }})</h3>
+              <a routerLink="/incidents" class="text-[11px] font-medium text-accent-text hover:underline">All Incidents &rarr;</a>
+            </div>
+            <div class="space-y-2">
+              <div
+                *ngFor="let inc of state.createdReplayIncidents()"
+                class="p-2.5 rounded bg-surface-secondary border border-line flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-mono text-[11px] font-semibold text-accent-text">{{ inc.incidentNumber }} &middot; {{ inc.hostname }}</div>
+                  <div class="text-ink-primary font-medium truncate">{{ inc.title }}</div>
+                </div>
+                <a
+                  [routerLink]="['/investigations', inc.id]"
+                  class="px-2.5 py-1 rounded bg-accent hover:bg-accent-hover text-white text-[11px] font-medium shrink-0">
+                  Inspect
+                </a>
+              </div>
+            </div>
+          </div>
+
           <!-- Engine Interception State -->
           <div class="argus-panel p-4 space-y-2.5">
             <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Detection Engine State</h3>
@@ -264,7 +290,7 @@ import { SimulationScenario } from '../../core/models/security.models';
                 </dd>
               </div>
               <div class="py-2 flex justify-between">
-                <dt class="text-ink-secondary">Simulated Evidence</dt>
+                <dt class="text-ink-secondary">Host Evidence</dt>
                 <dd class="font-mono font-semibold" style="color: var(--sev-healthy-text);">{{ getSimulatedEvidenceCount() }} items</dd>
               </div>
             </dl>
@@ -273,7 +299,7 @@ import { SimulationScenario } from '../../core/models/security.models';
           <!-- Generated Evidence Preview -->
           <div class="argus-panel p-4 space-y-2.5">
             <div class="flex items-center justify-between">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Generated Artifacts</h3>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">Captured Artifacts</h3>
               <a routerLink="/evidence" class="text-[11px] font-medium text-accent-text hover:underline">Evidence Vault &rarr;</a>
             </div>
             <div class="space-y-2">
@@ -288,7 +314,7 @@ import { SimulationScenario } from '../../core/models/security.models';
                 <div class="text-accent-text truncate text-[10.5px] mt-0.5">SHA-512: {{ ev.sha512Hash.substring(0, 24) }}...</div>
               </div>
               <div *ngIf="getSimulatedEvidence().length === 0" class="text-xs text-ink-secondary py-2 text-center">
-                No simulated artifacts captured yet.
+                No artifacts archived for this host yet.
               </div>
             </div>
           </div>
@@ -325,10 +351,12 @@ export class SimulationLabComponent {
   }
 
   getSimulatedEvidenceCount(): number {
-    return this.state.evidence().filter(e => e.isSimulatedDemoValue).length;
+    const epId = this.activeScenario?.targetEndpointId;
+    return this.state.evidence().filter(e => !epId || e.endpointId === epId).length;
   }
 
   getSimulatedEvidence() {
-    return this.state.evidence().filter(e => e.isSimulatedDemoValue).slice(0, 3);
+    const epId = this.activeScenario?.targetEndpointId;
+    return this.state.evidence().filter(e => !epId || e.endpointId === epId).slice(0, 3);
   }
 }

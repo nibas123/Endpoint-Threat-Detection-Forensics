@@ -468,7 +468,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
     } else if (url.startsWith('/reports')) {
       this.currentPageTitle = 'Reports';
     } else if (url.startsWith('/sim')) {
-      this.currentPageTitle = 'Attack Simulation Lab';
+      this.currentPageTitle = 'Telemetry Replay';
     }
   }
 

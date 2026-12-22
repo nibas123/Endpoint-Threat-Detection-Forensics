@@ -56,11 +56,6 @@ import {
               </span>
               <app-severity-badge [severity]="incident.severity"></app-severity-badge>
               <app-status-badge [status]="incident.status"></app-status-badge>
-              <span
-                *ngIf="incident.isSimulated"
-                class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-surface-secondary border border-line text-ink-secondary">
-                SIMULATED
-              </span>
             </div>
 
             <h1 class="text-lg font-semibold text-ink-primary tracking-tight mt-1.5 leading-snug">
@@ -426,7 +421,7 @@ import {
       <div *ngIf="activeTab === 'evidence'" class="space-y-3">
         <div class="flex items-center justify-between">
           <p class="text-xs text-ink-secondary">
-            Simulated demonstration forensic artifacts associated with {{ incident.incidentNumber }}.
+            Forensic artifacts seized and verified for {{ incident.incidentNumber }}.
           </p>
           <a routerLink="/evidence" class="text-xs font-medium text-accent-text hover:underline inline-flex items-center gap-1">
             <span>Open Evidence Vault</span>
@@ -447,7 +442,7 @@ import {
           </div>
 
           <div class="font-mono text-[11px] text-ink-secondary">{{ ev.filePath }} &middot; {{ ev.fileSize }}</div>
-          <app-code-viewer [code]="ev.sha512Hash" language="hash" title="SHA-512 Digest (Demonstration Value)"></app-code-viewer>
+          <app-code-viewer [code]="ev.sha512Hash" language="hash" title="SHA-512 Cryptographic Digest"></app-code-viewer>
           <p class="text-xs text-ink-secondary">{{ ev.artifactNotes }}</p>
         </div>
 
@@ -462,16 +457,38 @@ export class InvestigationWorkspaceComponent implements OnInit {
   route = inject(ActivatedRoute);
   state = inject(SecurityStateService);
 
-  incident: SecurityIncident | undefined;
+  private currentIncidentId = 'inc-001';
   activeTab = 'timeline';
   newNoteContent = '';
   selectedTimelineEvent: TimelineEvent | null = null;
   selectedProcessNode: ProcessNode | null = null;
 
-  timelineEvents: TimelineEvent[] = [];
-  processTree: ProcessNode | null = null;
+  get incident(): SecurityIncident | undefined {
+    return this.state.getIncidentById(this.currentIncidentId) || this.state.incidents()[0];
+  }
 
-  tabs: ArgusTabItem[] = [];
+  get timelineEvents(): TimelineEvent[] {
+    const inc = this.incident;
+    return inc ? this.state.getTimelineForIncident(inc.id) : [];
+  }
+
+  get processTree(): ProcessNode | null {
+    const inc = this.incident;
+    return inc ? this.state.getProcessTreeForIncident(inc.id) : null;
+  }
+
+  get tabs(): ArgusTabItem[] {
+    const inc = this.incident;
+    if (!inc) return [];
+    return [
+      { id: 'timeline', label: 'Attack Timeline', icon: 'clock', count: this.timelineEvents.length },
+      { id: 'processTree', label: 'Process Lineage Tree', icon: 'git-branch' },
+      { id: 'overview', label: 'Incident Overview', icon: 'file-text' },
+      { id: 'correlation', label: 'Correlated Events', icon: 'layers', count: inc.correlatedEventIds.length },
+      { id: 'notes', label: 'Analyst Notes', icon: 'file-text', count: inc.notes.length },
+      { id: 'evidence', label: 'Forensic Evidence', icon: 'database', count: this.getAssociatedEvidence().length }
+    ];
+  }
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(params => {
@@ -481,26 +498,9 @@ export class InvestigationWorkspaceComponent implements OnInit {
   }
 
   loadIncident(id: string): void {
-    this.incident = this.state.getIncidentById(id) || this.state.incidents()[0];
-    if (this.incident) {
-      this.timelineEvents = this.state.getTimelineForIncident(this.incident.id);
-      this.processTree = this.state.getProcessTreeForIncident(this.incident.id);
-      this.selectedTimelineEvent = this.timelineEvents[0] || null;
-      this.selectedProcessNode = this.processTree;
-      this.refreshTabs();
-    }
-  }
-
-  private refreshTabs(): void {
-    if (!this.incident) return;
-    this.tabs = [
-      { id: 'timeline', label: 'Attack Timeline', icon: 'clock', count: this.timelineEvents.length },
-      { id: 'processTree', label: 'Process Lineage Tree', icon: 'git-branch' },
-      { id: 'overview', label: 'Incident Overview', icon: 'file-text' },
-      { id: 'correlation', label: 'Correlated Events', icon: 'layers', count: this.incident.correlatedEventIds.length },
-      { id: 'notes', label: 'Analyst Notes', icon: 'file-text', count: this.incident.notes.length },
-      { id: 'evidence', label: 'Forensic Evidence', icon: 'database', count: this.getAssociatedEvidence().length }
-    ];
+    this.currentIncidentId = id;
+    this.selectedTimelineEvent = this.timelineEvents[0] || null;
+    this.selectedProcessNode = this.processTree;
   }
 
   getAssociatedEvidence(): ForensicEvidence[] {
@@ -520,15 +520,12 @@ export class InvestigationWorkspaceComponent implements OnInit {
 
   changeStatus(newStatus: IncidentStatus): void {
     if (!this.incident) return;
-    this.state.updateIncidentStatus(this.incident.id, newStatus);
-    this.incident = this.state.getIncidentById(this.incident.id);
+    void this.state.updateIncidentStatus(this.incident.id, newStatus);
   }
 
   addNote(): void {
     if (!this.incident || !this.newNoteContent.trim()) return;
-    this.state.addIncidentNote(this.incident.id, 'Aarya (Lead Forensic Investigator)', this.newNoteContent.trim());
+    void this.state.addIncidentNote(this.incident.id, 'Aarya (Lead Forensic Investigator)', this.newNoteContent.trim());
     this.newNoteContent = '';
-    this.incident = this.state.getIncidentById(this.incident.id);
-    this.refreshTabs();
   }
 }

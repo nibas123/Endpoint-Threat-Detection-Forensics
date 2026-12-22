@@ -10,7 +10,6 @@ export const environment = {
     host: 'db.xyezqajnjmnlfqjlylbk.supabase.co',
     port: 5432,
     database: 'postgres',
-    user: 'postgres',
-    connectionString: 'postgresql://postgres:[YOUR-DATABASE-PASSWORD]@db.xyezqajnjmnlfqjlylbk.supabase.co:5432/postgres'
+    publishableKey: 'sb_publishable_ikN-PN6t2V8wzi003aJQmQ_CyK5nHDK'
   }
 };

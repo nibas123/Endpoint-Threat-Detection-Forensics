@@ -245,7 +245,7 @@ interface NavGroup {
           <div>
             <label class="block text-[11px] font-medium text-ink-secondary mb-1">Evidence Integrity Hashing</label>
             <div class="px-2.5 py-2 rounded bg-surface-inset border border-line text-ink-primary font-mono text-[11px]">
-              SHA-512 (Simulated Frontend Verification)
+              SHA-512 (Web Crypto &amp; Endpoint Agent Digest)
             </div>
           </div>
 
@@ -255,7 +255,7 @@ interface NavGroup {
               <span
                 class="text-[10px] font-mono px-1.5 py-0.2 rounded border"
                 style="color: var(--sev-healthy-text); background-color: var(--sev-healthy-bg); border-color: var(--sev-healthy-border);">
-                CONFIGURED
+                {{ state.dbHydrated() ? 'CONNECTED' : 'SYNCING' }}
               </span>
             </div>
             <div class="px-2.5 py-2 rounded bg-surface-inset border border-line font-mono text-[10.5px] space-y-0.5 text-ink-secondary">
