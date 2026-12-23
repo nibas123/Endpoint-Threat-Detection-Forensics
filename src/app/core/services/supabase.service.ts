@@ -33,7 +33,7 @@ export class SupabaseService {
   markSynced(): void {
     this.isConnected.set(true);
     this.lastError.set(null);
-    this.lastSyncAt.set(new Date().toLocaleTimeString('en-US', { hour12: false }));
+    this.lastSyncAt.set(new Date().toLocaleTimeString());
   }
 
   markError(message: string): void {

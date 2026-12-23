@@ -8,7 +8,7 @@ import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badg
 import { EmptyStateComponent } from '../../shared/components/ui/empty-state.component';
 import { SearchFieldComponent } from '../../shared/components/ui/search-field.component';
 import { IncidentStatus } from '../../core/models/security.models';
-import { formatCompactTimestamp } from '../../shared/utils/formatters';
+import { formatCompactTimestamp, parseTimestamp } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-incidents',
@@ -239,7 +239,7 @@ export class IncidentsComponent {
     list = [...list].sort((a, b) => {
       if (s === 'riskDesc') return b.riskScore - a.riskScore;
       if (s === 'eventsDesc') return b.correlatedEventIds.length - a.correlatedEventIds.length;
-      return b.firstObserved.localeCompare(a.firstObserved);
+      return (parseTimestamp(b.firstObserved)?.getTime() || 0) - (parseTimestamp(a.firstObserved)?.getTime() || 0);
     });
 
     return list;

@@ -1,5 +1,5 @@
 /**
- * Compact display formatters for dense SOC tables while preserving full values for tooltips and inspectors.
+ * Browser-local date/time and compact display formatters for ARGUS SOC views.
  */
 export function formatOsShort(os: string): string {
   return os
@@ -15,20 +15,8 @@ export function formatOsShort(os: string): string {
     .trim();
 }
 
-export function getLocalTimezoneLabel(): string {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' || new Date().getTimezoneOffset() === -330) {
-      return 'IST';
-    }
-    const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date());
-    return parts.find(p => p.type === 'timeZoneName')?.value || 'Local';
-  } catch {
-    return 'Local';
-  }
-}
-
-function parseTimestamp(ts: string): Date | null {
+export function parseTimestamp(ts: string): Date | null {
+  if (!ts) return null;
   const utcSpaceMatch = ts.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+UTC$/i);
   if (utcSpaceMatch) {
     const parsed = new Date(`${utcSpaceMatch[1]}T${utcSpaceMatch[2]}Z`);
@@ -39,6 +27,12 @@ function parseTimestamp(ts: string): Date | null {
     const todayUtc = new Date().toISOString().slice(0, 10);
     const parsed = new Date(`${todayUtc}T${timeOnlyUtcMatch[1]}Z`);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const bareTimeMatch = ts.match(/^(\d{2}):(\d{2}):(\d{2})$/);
+  if (bareTimeMatch) {
+    const d = new Date();
+    d.setHours(Number(bareTimeMatch[1]), Number(bareTimeMatch[2]), Number(bareTimeMatch[3]), 0);
+    return d;
   }
   const parsed = new Date(ts);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -52,32 +46,35 @@ export function formatLocalDatePart(d: Date): string {
 }
 
 export function formatLocalTimePart(d: Date, includeSeconds = true): string {
-  const hh = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  if (!includeSeconds) {
-    return `${hh}:${min}`;
-  }
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  return `${hh}:${min}:${ss}`;
+  return d.toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(includeSeconds ? { second: '2-digit' } : {})
+  });
 }
 
 export function formatLocalTimestamp(ts: string | null | undefined): string {
   if (!ts) return '';
-  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+\S+$/i.test(ts) && !/\bUTC$/i.test(ts)) {
-    return ts;
-  }
   const d = parseTimestamp(ts);
   if (!d) return ts;
-  return `${formatLocalDatePart(d)} ${formatLocalTimePart(d, true)} ${getLocalTimezoneLabel()}`;
+  return d.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
 }
 
 export function formatLocalTimeOnly(input: string | Date): string {
-  if (typeof input === 'string' && /^\d{2}:\d{2}:\d{2}\s+\S+$/i.test(input) && !/\bUTC$/i.test(input)) {
-    return input;
-  }
   const d = input instanceof Date ? input : parseTimestamp(input);
   if (!d) return typeof input === 'string' ? input : '';
-  return `${formatLocalTimePart(d, true)} ${getLocalTimezoneLabel()}`;
+  return d.toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
 }
 
 export function formatUtcTimestamp(ts: string | null | undefined): string {
@@ -85,9 +82,20 @@ export function formatUtcTimestamp(ts: string | null | undefined): string {
 }
 
 export function formatCompactTimestamp(ts: string): string {
-  const normalized = formatLocalTimestamp(ts);
-  const match = normalized.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})(?::\d{2})?(?:\s+\S+)?$/i);
-  return match ? match[1] : normalized;
+  const d = parseTimestamp(ts);
+  if (!d) return ts;
+  return d.toLocaleString(undefined, {
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+export function isTodayLocal(ts: string): boolean {
+  const d = parseTimestamp(ts);
+  if (!d) return false;
+  return formatLocalDatePart(d) === formatLocalDatePart(new Date());
 }
 
 export function formatRelativeTime(ts: string | null | undefined): string {

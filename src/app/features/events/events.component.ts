@@ -11,7 +11,7 @@ import { SidePanelComponent } from '../../shared/components/ui/side-panel.compon
 import { CodeViewerComponent } from '../../shared/components/ui/code-viewer.component';
 import { SearchFieldComponent } from '../../shared/components/ui/search-field.component';
 import { SecurityEvent } from '../../core/models/security.models';
-import { formatCompactTimestamp, formatLocalDatePart } from '../../shared/utils/formatters';
+import { formatCompactTimestamp, isTodayLocal } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-events',
@@ -330,11 +330,10 @@ export class EventsComponent {
       list = list.filter(e => e.hostname === this.selectedEndpoint());
     }
 
-    const todayPrefix = formatLocalDatePart(new Date());
     if (this.selectedDateRange() === 'TODAY') {
-      list = list.filter(e => e.timestamp.includes(todayPrefix));
+      list = list.filter(e => isTodayLocal(e.timestamp));
     } else if (this.selectedDateRange() === 'PREVIOUS') {
-      list = list.filter(e => !e.timestamp.includes(todayPrefix));
+      list = list.filter(e => !isTodayLocal(e.timestamp));
     }
 
     return list;

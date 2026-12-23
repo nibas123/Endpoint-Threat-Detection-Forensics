@@ -8,7 +8,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
 import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
 import { LoadingSkeletonComponent } from '../../shared/components/ui/loading-skeleton.component';
-import { formatLocalTimeOnly, formatLocalTimePart, formatOsShort, getLocalTimezoneLabel } from '../../shared/utils/formatters';
+import { formatCompactTimestamp, formatLocalTimeOnly, formatLocalTimePart, formatOsShort } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-overview',
@@ -296,7 +296,7 @@ import { formatLocalTimeOnly, formatLocalTimePart, formatOsShort, getLocalTimezo
                 <td class="argus-td text-center font-mono text-xs font-semibold tabular-nums">
                   {{ inc.correlatedEventIds.length }}
                 </td>
-                <td class="argus-td font-mono text-[11px] text-ink-secondary max-w-[125px] truncate">{{ inc.firstObserved }}</td>
+                <td class="argus-td font-mono text-[11px] text-ink-secondary max-w-[140px] truncate" [title]="inc.firstObserved">{{ formatCompact(inc.firstObserved) }}</td>
                 <td class="argus-td text-right">
                   <app-status-badge [status]="inc.status"></app-status-badge>
                 </td>
@@ -618,6 +618,7 @@ export class OverviewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   formatOsShort = formatOsShort;
   formatTimeOnly = formatLocalTimeOnly;
+  formatCompact = formatCompactTimestamp;
 
   navigateToEndpoint(id: string): void {
     this.router.navigate(['/endpoints', id]);
@@ -642,6 +643,6 @@ export class OverviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private formatNowUtc(): string {
-    return `${formatLocalTimePart(new Date(), false)} ${getLocalTimezoneLabel()}`;
+    return formatLocalTimePart(new Date(), false);
   }
 }

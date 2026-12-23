@@ -129,7 +129,7 @@ interface QuickSearchHit {
             <span>online</span>
           </div>
 
-          <!-- Live UTC Clock -->
+          <!-- Live Browser Clock -->
           <div class="hidden md:flex items-center gap-1.5 px-2 py-1 rounded text-[11px] font-mono text-ink-secondary tabular-nums">
             <app-icon name="clock" [size]="12" classNames="text-ink-muted"></app-icon>
             <span>{{ currentUtcTime }}</span>

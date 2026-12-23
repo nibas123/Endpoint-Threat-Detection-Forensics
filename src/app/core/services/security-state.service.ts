@@ -28,7 +28,7 @@ import {
   INITIAL_PROCESS_TREE_INC003
 } from '../data/mock-data';
 import { SupabaseService } from './supabase.service';
-import { formatLocalTimeOnly, formatLocalTimestamp, formatRelativeTime, formatUtcTimestamp } from '../../shared/utils/formatters';
+import { formatLocalTimeOnly, formatLocalTimestamp, formatRelativeTime, formatUtcTimestamp, parseTimestamp } from '../../shared/utils/formatters';
 
 export interface ToastMessage {
   id: string;
@@ -45,11 +45,34 @@ export class SecurityStateService implements OnDestroy {
   private supabase = inject(SupabaseService);
 
   // Primary State Signals (hydrated from Supabase PostgreSQL)
-  readonly endpoints = signal<Endpoint[]>(JSON.parse(JSON.stringify(INITIAL_ENDPOINTS)));
+  readonly endpoints = signal<Endpoint[]>(
+    (JSON.parse(JSON.stringify(INITIAL_ENDPOINTS)) as Endpoint[]).map(ep => ({
+      ...ep,
+      systemInfo: { ...ep.systemInfo, lastScan: formatLocalTimestamp(ep.systemInfo.lastScan) },
+      runningProcesses: ep.runningProcesses.map(p => ({ ...p, startTime: formatLocalTimeOnly(p.startTime) }))
+    }))
+  );
   readonly rules = signal<SigmaRule[]>(JSON.parse(JSON.stringify(INITIAL_RULES)));
-  readonly events = signal<SecurityEvent[]>(JSON.parse(JSON.stringify(INITIAL_EVENTS)));
-  readonly incidents = signal<SecurityIncident[]>(JSON.parse(JSON.stringify(INITIAL_INCIDENTS)));
-  readonly evidence = signal<ForensicEvidence[]>(JSON.parse(JSON.stringify(INITIAL_EVIDENCE)));
+  readonly events = signal<SecurityEvent[]>(
+    (JSON.parse(JSON.stringify(INITIAL_EVENTS)) as SecurityEvent[]).map(ev => ({
+      ...ev,
+      timestamp: formatLocalTimestamp(ev.timestamp)
+    }))
+  );
+  readonly incidents = signal<SecurityIncident[]>(
+    (JSON.parse(JSON.stringify(INITIAL_INCIDENTS)) as SecurityIncident[]).map(inc => ({
+      ...inc,
+      firstObserved: formatLocalTimestamp(inc.firstObserved),
+      lastObserved: formatLocalTimestamp(inc.lastObserved),
+      notes: inc.notes.map(n => ({ ...n, timestamp: formatLocalTimestamp(n.timestamp) }))
+    }))
+  );
+  readonly evidence = signal<ForensicEvidence[]>(
+    (JSON.parse(JSON.stringify(INITIAL_EVIDENCE)) as ForensicEvidence[]).map(evd => ({
+      ...evd,
+      collectionTimestamp: formatLocalTimestamp(evd.collectionTimestamp)
+    }))
+  );
   readonly scenarios = signal<SimulationScenario[]>(JSON.parse(JSON.stringify(SIMULATION_SCENARIOS)));
 
   // Incident Analysis Cache
@@ -276,7 +299,9 @@ export class SecurityStateService implements OnDestroy {
         sysmonVersion: sysInfo.sysmonVersion || 'Sysmon v15.11 (Schema 4.90)',
         lastScan: formatLocalTimestamp(sysInfo.lastScan || row.updated_at || row.last_heartbeat)
       },
-      runningProcesses: Array.isArray(row.running_processes) ? row.running_processes : [],
+      runningProcesses: Array.isArray(row.running_processes)
+        ? row.running_processes.map((p: any) => ({ ...p, startTime: formatLocalTimeOnly(p.startTime) }))
+        : [],
       networkConnections: Array.isArray(row.network_connections) ? row.network_connections : [],
       isIsolated: Boolean(row.is_isolated)
     };
@@ -670,13 +695,16 @@ export class SecurityStateService implements OnDestroy {
   getTimelineForIncident(incidentId: string): TimelineEvent[] {
     const timelines = this.incidentTimelines();
     if (timelines[incidentId] && timelines[incidentId].length > 0) {
-      return timelines[incidentId];
+      return timelines[incidentId].map(item => ({
+        ...item,
+        timestamp: formatLocalTimeOnly(item.timestamp)
+      }));
     }
     const inc = this.getIncidentById(incidentId);
     if (!inc) return [];
     return this.events()
       .filter(e => inc.correlatedEventIds.includes(e.id))
-      .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+      .sort((a, b) => (parseTimestamp(a.timestamp)?.getTime() || 0) - (parseTimestamp(b.timestamp)?.getTime() || 0))
       .map(e => ({
         id: `tl-${e.id}`,
         timestamp: formatLocalTimeOnly(e.timestamp),
@@ -701,7 +729,7 @@ export class SecurityStateService implements OnDestroy {
 
     const correlated = this.events()
       .filter(e => inc.correlatedEventIds.includes(e.id))
-      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+      .sort((a, b) => (parseTimestamp(a.timestamp)?.getTime() || 0) - (parseTimestamp(b.timestamp)?.getTime() || 0));
 
     if (correlated.length === 0) {
       return this.normalizeProcessTreeTimes(INITIAL_PROCESS_TREE_INC001);
