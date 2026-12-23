@@ -34,6 +34,12 @@ function parseTimestamp(ts: string): Date | null {
     const parsed = new Date(`${utcSpaceMatch[1]}T${utcSpaceMatch[2]}Z`);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
+  const timeOnlyUtcMatch = ts.match(/^(\d{2}:\d{2}:\d{2})\s+UTC$/i);
+  if (timeOnlyUtcMatch) {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const parsed = new Date(`${todayUtc}T${timeOnlyUtcMatch[1]}Z`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
   const parsed = new Date(ts);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -57,12 +63,18 @@ export function formatLocalTimePart(d: Date, includeSeconds = true): string {
 
 export function formatLocalTimestamp(ts: string | null | undefined): string {
   if (!ts) return '';
+  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+\S+$/i.test(ts) && !/\bUTC$/i.test(ts)) {
+    return ts;
+  }
   const d = parseTimestamp(ts);
   if (!d) return ts;
   return `${formatLocalDatePart(d)} ${formatLocalTimePart(d, true)} ${getLocalTimezoneLabel()}`;
 }
 
 export function formatLocalTimeOnly(input: string | Date): string {
+  if (typeof input === 'string' && /^\d{2}:\d{2}:\d{2}\s+\S+$/i.test(input) && !/\bUTC$/i.test(input)) {
+    return input;
+  }
   const d = input instanceof Date ? input : parseTimestamp(input);
   if (!d) return typeof input === 'string' ? input : '';
   return `${formatLocalTimePart(d, true)} ${getLocalTimezoneLabel()}`;

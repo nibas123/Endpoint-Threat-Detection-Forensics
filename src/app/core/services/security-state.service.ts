@@ -204,7 +204,7 @@ export class SecurityStateService implements OnDestroy {
           if (!grouped[incId]) grouped[incId] = [];
           grouped[incId].push({
             id: row.id,
-            timestamp: row.timestamp,
+            timestamp: formatLocalTimeOnly(row.timestamp),
             title: row.title,
             description: row.description || '',
             phase: row.phase || 'Telemetry',
@@ -274,7 +274,7 @@ export class SecurityStateService implements OnDestroy {
         architecture: sysInfo.architecture || 'x64-based PC',
         uptime: sysInfo.uptime || '4 days, 12 hours',
         sysmonVersion: sysInfo.sysmonVersion || 'Sysmon v15.11 (Schema 4.90)',
-        lastScan: sysInfo.lastScan || formatUtcTimestamp(row.updated_at || row.last_heartbeat)
+        lastScan: formatLocalTimestamp(sysInfo.lastScan || row.updated_at || row.last_heartbeat)
       },
       runningProcesses: Array.isArray(row.running_processes) ? row.running_processes : [],
       networkConnections: Array.isArray(row.network_connections) ? row.network_connections : [],
@@ -694,7 +694,7 @@ export class SecurityStateService implements OnDestroy {
   getProcessTreeForIncident(incidentId: string): ProcessNode | null {
     const trees = this.incidentProcessTrees();
     if (trees[incidentId]) {
-      return trees[incidentId];
+      return this.normalizeProcessTreeTimes(trees[incidentId]);
     }
     const inc = this.getIncidentById(incidentId);
     if (!inc) return null;
@@ -704,10 +704,18 @@ export class SecurityStateService implements OnDestroy {
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
     if (correlated.length === 0) {
-      return INITIAL_PROCESS_TREE_INC001;
+      return this.normalizeProcessTreeTimes(INITIAL_PROCESS_TREE_INC001);
     }
 
     return this.buildProcessTreeFromEvents(correlated);
+  }
+
+  private normalizeProcessTreeTimes(node: ProcessNode): ProcessNode {
+    return {
+      ...node,
+      startTime: formatLocalTimeOnly(node.startTime),
+      children: node.children ? node.children.map(c => this.normalizeProcessTreeTimes(c)) : []
+    };
   }
 
   private buildProcessTreeFromEvents(events: SecurityEvent[]): ProcessNode {

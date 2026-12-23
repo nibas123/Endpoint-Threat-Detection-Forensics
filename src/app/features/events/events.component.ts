@@ -332,9 +332,9 @@ export class EventsComponent {
 
     const todayPrefix = formatLocalDatePart(new Date());
     if (this.selectedDateRange() === 'TODAY') {
-      list = list.filter(e => e.timestamp.includes(todayPrefix) || e.timestamp.includes('2026-11-26'));
+      list = list.filter(e => e.timestamp.includes(todayPrefix));
     } else if (this.selectedDateRange() === 'PREVIOUS') {
-      list = list.filter(e => !e.timestamp.includes(todayPrefix) && !e.timestamp.includes('2026-11-26'));
+      list = list.filter(e => !e.timestamp.includes(todayPrefix));
     }
 
     return list;

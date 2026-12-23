@@ -8,7 +8,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
 import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
 import { LoadingSkeletonComponent } from '../../shared/components/ui/loading-skeleton.component';
-import { formatLocalTimePart, formatOsShort, getLocalTimezoneLabel } from '../../shared/utils/formatters';
+import { formatLocalTimeOnly, formatLocalTimePart, formatOsShort, getLocalTimezoneLabel } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-overview',
@@ -328,7 +328,7 @@ import { formatLocalTimePart, formatOsShort, getLocalTimezoneLabel } from '../..
               class="px-4 py-2.5 hover:bg-surface-hover transition-colors cursor-pointer">
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <div class="flex items-center gap-2 min-w-0">
-                  <span class="font-mono text-[11px] text-ink-secondary tabular-nums">{{ evt.timestamp.split(' ')[1] || evt.timestamp }}</span>
+                  <span class="font-mono text-[11px] text-ink-secondary tabular-nums">{{ formatTimeOnly(evt.timestamp) }}</span>
                   <span class="font-mono text-xs font-semibold text-ink-primary">{{ evt.hostname }}</span>
                   <span class="px-1.5 py-0.2 rounded text-[10.5px] bg-surface-secondary border border-line text-ink-secondary">
                     {{ evt.category }}
@@ -617,6 +617,7 @@ export class OverviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   formatOsShort = formatOsShort;
+  formatTimeOnly = formatLocalTimeOnly;
 
   navigateToEndpoint(id: string): void {
     this.router.navigate(['/endpoints', id]);

@@ -29,7 +29,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based PC',
       uptime: '4 days, 18 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 12:45:00 UTC'
+      lastScan: '2026-12-22 12:45:00 UTC'
     },
     runningProcesses: [
       { pid: 4812, ppid: 1024, name: 'WINWORD.EXE', commandLine: '"C:\\Program Files\\Microsoft Office\\root\\Office16\\WINWORD.EXE" "C:\\Users\\j.miller\\Downloads\\Q3_Financial_Invoice_Update.docx"', cpu: 3.2, memory: '184 MB', user: 'corp\\j.miller', startTime: '10:31:10', isSuspicious: true },
@@ -63,7 +63,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based PC',
       uptime: '12 days, 4 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 11:30:00 UTC'
+      lastScan: '2026-12-22 11:30:00 UTC'
     },
     runningProcesses: [
       { pid: 3204, ppid: 840, name: 'EXCEL.EXE', commandLine: '"C:\\Program Files\\Microsoft Office\\root\\Office16\\EXCEL.EXE"', cpu: 2.1, memory: '140 MB', user: 'corp\\finance.m', startTime: '09:00:00', isSuspicious: false },
@@ -92,7 +92,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based Server',
       uptime: '45 days, 12 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 12:00:00 UTC'
+      lastScan: '2026-12-22 12:00:00 UTC'
     },
     runningProcesses: [
       { pid: 652, ppid: 580, name: 'lsass.exe', commandLine: 'C:\\Windows\\system32\\lsass.exe', cpu: 1.2, memory: '68 MB', user: 'NT AUTHORITY\\SYSTEM', startTime: '00:01:00', isSuspicious: false },
@@ -121,7 +121,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based PC',
       uptime: '2 days, 6 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 10:15:00 UTC'
+      lastScan: '2026-12-22 10:15:00 UTC'
     },
     runningProcesses: [
       { pid: 5120, ppid: 840, name: 'Code.exe', commandLine: '"C:\\Users\\dev.lead\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"', cpu: 6.2, memory: '420 MB', user: 'corp\\dev.lead', startTime: '09:10:00', isSuspicious: false }
@@ -149,7 +149,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based Server',
       uptime: '82 days, 14 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 12:10:00 UTC'
+      lastScan: '2026-12-22 12:10:00 UTC'
     },
     runningProcesses: [
       { pid: 1820, ppid: 688, name: 'sqlservr.exe', commandLine: '"C:\\Program Files\\Microsoft SQL Server\\MSSQL16.MSSQLSERVER\\MSSQL\\Binn\\sqlservr.exe"', cpu: 4.8, memory: '2100 MB', user: 'NT SERVICE\\MSSQLSERVER', startTime: '00:02:00', isSuspicious: false }
@@ -177,7 +177,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based PC',
       uptime: '8 days, 10 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 12:30:00 UTC'
+      lastScan: '2026-12-22 12:30:00 UTC'
     },
     runningProcesses: [],
     networkConnections: []
@@ -201,7 +201,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based PC',
       uptime: '5 days, 2 hours',
       sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-      lastScan: '2026-11-26 11:00:00 UTC'
+      lastScan: '2026-12-22 11:00:00 UTC'
     },
     runningProcesses: [],
     networkConnections: []
@@ -225,7 +225,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
       architecture: 'x64-based Server',
       uptime: 'Unknown (Offline)',
       sysmonVersion: 'Sysmon v15.10',
-      lastScan: '2026-11-25 18:00:00 UTC'
+      lastScan: '2026-12-21 18:00:00 UTC'
     },
     runningProcesses: [],
     networkConnections: []
@@ -253,7 +253,7 @@ export const INITIAL_ENDPOINTS: Endpoint[] = [
         architecture: 'x64-based PC',
         uptime: isOnline ? `${i + 2} days, ${i * 3} hours` : 'Offline',
         sysmonVersion: 'Sysmon v15.11 (Schema 4.90)',
-        lastScan: '2026-11-26 12:00:00 UTC'
+        lastScan: '2026-12-22 12:00:00 UTC'
       },
       runningProcesses: [],
       networkConnections: []
@@ -712,7 +712,7 @@ level: medium`,
 export const INITIAL_EVENTS: SecurityEvent[] = [
   {
     id: 'evt-1001',
-    timestamp: '2026-11-26 10:31:02 UTC',
+    timestamp: '2026-12-22 10:31:02 UTC',
     eventId: 4624,
     category: 'Authentication',
     hostname: 'WIN-CLIENT-001',
@@ -729,7 +729,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1002',
-    timestamp: '2026-11-26 10:31:10 UTC',
+    timestamp: '2026-12-22 10:31:10 UTC',
     eventId: 1,
     category: 'Process Creation',
     hostname: 'WIN-CLIENT-001',
@@ -748,7 +748,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1003',
-    timestamp: '2026-11-26 10:31:12 UTC',
+    timestamp: '2026-12-22 10:31:12 UTC',
     eventId: 1,
     category: 'Process Creation',
     hostname: 'WIN-CLIENT-001',
@@ -768,7 +768,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1004',
-    timestamp: '2026-11-26 10:31:14 UTC',
+    timestamp: '2026-12-22 10:31:14 UTC',
     eventId: 1,
     category: 'PowerShell Execution',
     hostname: 'WIN-CLIENT-001',
@@ -788,7 +788,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1005',
-    timestamp: '2026-11-26 10:31:17 UTC',
+    timestamp: '2026-12-22 10:31:17 UTC',
     eventId: 11,
     category: 'File Creation',
     hostname: 'WIN-CLIENT-001',
@@ -806,7 +806,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1006',
-    timestamp: '2026-11-26 10:31:20 UTC',
+    timestamp: '2026-12-22 10:31:20 UTC',
     eventId: 3,
     category: 'Network Connection',
     hostname: 'WIN-CLIENT-001',
@@ -826,7 +826,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1007',
-    timestamp: '2026-11-26 10:31:24 UTC',
+    timestamp: '2026-12-22 10:31:24 UTC',
     eventId: 13,
     category: 'Registry Modification',
     hostname: 'WIN-CLIENT-001',
@@ -844,7 +844,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1008',
-    timestamp: '2026-11-26 11:14:22 UTC',
+    timestamp: '2026-12-22 11:14:22 UTC',
     eventId: 10,
     category: 'Process Creation',
     hostname: 'WIN-ADMIN-003',
@@ -864,7 +864,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1009',
-    timestamp: '2026-11-25 16:40:12 UTC',
+    timestamp: '2026-12-21 16:40:12 UTC',
     eventId: 8,
     category: 'Process Creation',
     hostname: 'WIN-DEV-004',
@@ -884,7 +884,7 @@ export const INITIAL_EVENTS: SecurityEvent[] = [
   },
   {
     id: 'evt-1010',
-    timestamp: '2026-11-25 16:41:44 UTC',
+    timestamp: '2026-12-21 16:41:44 UTC',
     eventId: 1,
     category: 'Process Creation',
     hostname: 'WIN-DEV-004',
@@ -915,8 +915,8 @@ export const INITIAL_INCIDENTS: SecurityIncident[] = [
     severity: 'Critical',
     riskScore: 94,
     status: 'Investigating',
-    firstObserved: '2026-11-26 10:31:02 UTC',
-    lastObserved: '2026-11-26 10:31:24 UTC',
+    firstObserved: '2026-12-22 10:31:02 UTC',
+    lastObserved: '2026-12-22 10:31:24 UTC',
     correlatedEventIds: ['evt-1001', 'evt-1002', 'evt-1003', 'evt-1004', 'evt-1005', 'evt-1006', 'evt-1007'],
     correlatedRuleIds: ['rule-007', 'rule-002', 'rule-010', 'rule-009', 'rule-004'],
     mitreTechniques: [
@@ -931,8 +931,8 @@ export const INITIAL_INCIDENTS: SecurityIncident[] = [
     analystAssigned: 'Aarya (Lead Forensic Investigator)',
     correlationReason: 'Process lineage correlation: WINWORD.EXE (PID 4812) -> powershell.exe (PID 6104) -> cmd.exe (PID 7420) -> update_agent.exe (PID 8816) sharing logon session within 22 seconds.',
     notes: [
-      { id: 'note-1', author: 'Aarya', timestamp: '2026-11-26 10:35:10 UTC', content: 'Initial telemetry triggered Sigma SIG-WIN-007 and SIG-WIN-002. Endpoint isolated from VLAN.' },
-      { id: 'note-2', author: 'Aarya', timestamp: '2026-11-26 10:48:30 UTC', content: 'Forensic volatile memory extraction requested. Destination IP 198.51.100.42 blocked at perimeter firewall.' }
+      { id: 'note-1', author: 'Aarya', timestamp: '2026-12-22 10:35:10 UTC', content: 'Initial telemetry triggered Sigma SIG-WIN-007 and SIG-WIN-002. Endpoint isolated from VLAN.' },
+      { id: 'note-2', author: 'Aarya', timestamp: '2026-12-22 10:48:30 UTC', content: 'Forensic volatile memory extraction requested. Destination IP 198.51.100.42 blocked at perimeter firewall.' }
     ]
   },
   {
@@ -945,8 +945,8 @@ export const INITIAL_INCIDENTS: SecurityIncident[] = [
     severity: 'Critical',
     riskScore: 96,
     status: 'Investigating',
-    firstObserved: '2026-11-26 11:14:22 UTC',
-    lastObserved: '2026-11-26 11:14:25 UTC',
+    firstObserved: '2026-12-22 11:14:22 UTC',
+    lastObserved: '2026-12-22 11:14:25 UTC',
     correlatedEventIds: ['evt-1008'],
     correlatedRuleIds: ['rule-005'],
     mitreTechniques: [
@@ -956,7 +956,7 @@ export const INITIAL_INCIDENTS: SecurityIncident[] = [
     analystAssigned: 'K. Vance (Senior SOC Analyst)',
     correlationReason: 'Direct memory handle acquisition on LSASS with PROCESS_VM_READ access.',
     notes: [
-      { id: 'note-3', author: 'K. Vance', timestamp: '2026-11-26 11:20:00 UTC', content: 'Alerted Identity team to force password resets for domain administrator accounts.' }
+      { id: 'note-3', author: 'K. Vance', timestamp: '2026-12-22 11:20:00 UTC', content: 'Alerted Identity team to force password resets for domain administrator accounts.' }
     ]
   },
   {
@@ -969,8 +969,8 @@ export const INITIAL_INCIDENTS: SecurityIncident[] = [
     severity: 'Critical',
     riskScore: 88,
     status: 'Contained',
-    firstObserved: '2026-11-25 16:40:12 UTC',
-    lastObserved: '2026-11-25 16:42:00 UTC',
+    firstObserved: '2026-12-21 16:40:12 UTC',
+    lastObserved: '2026-12-21 16:42:00 UTC',
     correlatedEventIds: ['evt-1009', 'evt-1010'],
     correlatedRuleIds: ['rule-003'],
     mitreTechniques: [
@@ -979,7 +979,7 @@ export const INITIAL_INCIDENTS: SecurityIncident[] = [
     analystAssigned: 'Aarya',
     correlationReason: 'Cross-process thread injection detected via Sysmon Event 8.',
     notes: [
-      { id: 'note-4', author: 'Aarya', timestamp: '2026-11-25 17:00:00 UTC', content: 'Target process terminated. Memory space analyzed and sample captured.' }
+      { id: 'note-4', author: 'Aarya', timestamp: '2026-12-21 17:00:00 UTC', content: 'Target process terminated. Memory space analyzed and sample captured.' }
     ]
   }
 ];
@@ -994,7 +994,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Suspicious Executables',
     fileName: 'update_agent.exe',
     filePath: 'C:\\Users\\j.miller\\AppData\\Local\\Temp\\update_agent.exe',
-    collectionTimestamp: '2026-11-26 10:35:00 UTC',
+    collectionTimestamp: '2026-12-22 10:35:00 UTC',
     sha512Hash: 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'ARGUS Agent Volatile File Collector',
@@ -1011,7 +1011,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Windows Event Logs',
     fileName: 'Sysmon_Operational_Export_WIN001.evtx',
     filePath: 'C:\\Windows\\System32\\Winevt\\Logs\\Microsoft-Windows-Sysmon%4Operational.evtx',
-    collectionTimestamp: '2026-11-26 10:36:20 UTC',
+    collectionTimestamp: '2026-12-22 10:36:20 UTC',
     sha512Hash: 'a58f407b78912953de444d3600bf643918d2d66060c4d8d1723bf897df776992e14a9b0c721f58d4b31c0912a8e4d7019f44bc8102a785963e2a7910bc4d31f2',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'Sysmon EVTX Collector v15.11',
@@ -1028,7 +1028,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Registry Information',
     fileName: 'HKCU_Run_Key_Export.reg',
     filePath: 'HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
-    collectionTimestamp: '2026-11-26 10:38:15 UTC',
+    collectionTimestamp: '2026-12-22 10:38:15 UTC',
     sha512Hash: 'f482a17088b901bc093e047466cf640c2132a537f717592cfdf3f95ffb96918890ab45ef1289cd673401ef23ab4567891029384756abcdef0123456789abcdef',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'Forensic Hive Dumper',
@@ -1045,7 +1045,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Process Information',
     fileName: 'lsass.dmp',
     filePath: 'C:\\Users\\Public\\lsass.dmp',
-    collectionTimestamp: '2026-11-26 11:18:00 UTC',
+    collectionTimestamp: '2026-12-22 11:18:00 UTC',
     sha512Hash: 'c901a54f8936087b649514e82b7cf09a066911c4714db25439a3e6a982181d2274b1e8f9a0123456789abcdef0123456789abcdef9876543210fedcba9876543',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'Disk Artifact Extraction',
@@ -1062,7 +1062,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Process Information',
     fileName: 'svchost_hollow_memory.dmp',
     filePath: 'C:\\Forensics\\Captures\\svchost_pid1040_injected.dmp',
-    collectionTimestamp: '2026-11-25 16:45:00 UTC',
+    collectionTimestamp: '2026-12-21 16:45:00 UTC',
     sha512Hash: '7b2a63e9f456011bc9321da45ef09bc87123aa1289fe943210ccba589412349012fe34dc56ba7890fedc1234ab5678cd9012ef3456ab7890cd1234ef5678ab90',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'Volatile Memory Capture Agent',
@@ -1079,7 +1079,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Windows Event Logs',
     fileName: 'Sysmon_Event8_RemoteThread_WIN004.evtx',
     filePath: 'C:\\Windows\\System32\\Winevt\\Logs\\Microsoft-Windows-Sysmon%4Operational.evtx',
-    collectionTimestamp: '2026-11-25 16:48:30 UTC',
+    collectionTimestamp: '2026-12-21 16:48:30 UTC',
     sha512Hash: '38a9bc7120dfac8910432bcdef78192348700912abcf5612347890123456789a9182736455647382910abcdef0123456789abcdeffedcba98765432100123456',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'Sysmon EVTX Collector v15.11',
@@ -1096,7 +1096,7 @@ export const INITIAL_EVIDENCE: ForensicEvidence[] = [
     evidenceType: 'Suspicious Executables',
     fileName: 'procdump64.exe',
     filePath: 'C:\\Users\\admin.sys\\Downloads\\procdump64.exe',
-    collectionTimestamp: '2026-11-26 11:15:30 UTC',
+    collectionTimestamp: '2026-12-22 11:15:30 UTC',
     sha512Hash: '841029384756102938475610293847561029384756102938475610293847561047281930472819304728193047281930abcdef0123456789fedcba9876543210',
     integrityStatus: 'Verified (SHA-512 Match)',
     collectionSource: 'Endpoint Binary Quarantine',
