@@ -8,7 +8,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
 import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
 import { LoadingSkeletonComponent } from '../../shared/components/ui/loading-skeleton.component';
-import { formatOsShort } from '../../shared/utils/formatters';
+import { formatLocalTimePart, formatOsShort, getLocalTimezoneLabel } from '../../shared/utils/formatters';
 
 @Component({
   selector: 'app-overview',
@@ -641,7 +641,6 @@ export class OverviewComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private formatNowUtc(): string {
-    const now = new Date();
-    return `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} UTC`;
+    return `${formatLocalTimePart(new Date(), false)} ${getLocalTimezoneLabel()}`;
   }
 }

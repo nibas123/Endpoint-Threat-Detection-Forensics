@@ -8,6 +8,7 @@ import { TabsComponent, ArgusTabItem } from '../../shared/components/ui/tabs.com
 import { SeverityBadgeComponent } from '../../shared/components/ui/severity-badge.component';
 import { StatusBadgeComponent } from '../../shared/components/ui/status-badge.component';
 import { SecurityIncident, TimelineEvent, ForensicEvidence, Endpoint, SigmaRule } from '../../core/models/security.models';
+import { formatLocalTimestamp } from '../../shared/utils/formatters';
 
 export type ReportTemplateType = 'investigation' | 'endpoint' | 'detection' | 'evidence' | 'executive';
 
@@ -555,7 +556,7 @@ export class ReportsComponent implements OnInit {
   selectedRuleSeverityFilter = 'all';
   selectedEvidenceTypeFilter = 'all';
 
-  currentDate = new Date().toUTCString().slice(0, 22) + ' UTC';
+  currentDate = formatLocalTimestamp(new Date().toISOString());
 
   selectedIncident: SecurityIncident | undefined;
   targetEndpoint: Endpoint | undefined;

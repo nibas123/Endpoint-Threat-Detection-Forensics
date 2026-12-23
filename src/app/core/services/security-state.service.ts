@@ -28,7 +28,7 @@ import {
   INITIAL_PROCESS_TREE_INC003
 } from '../data/mock-data';
 import { SupabaseService } from './supabase.service';
-import { formatRelativeTime, formatUtcTimestamp } from '../../shared/utils/formatters';
+import { formatLocalTimeOnly, formatLocalTimestamp, formatRelativeTime, formatUtcTimestamp } from '../../shared/utils/formatters';
 
 export interface ToastMessage {
   id: string;
@@ -349,7 +349,9 @@ export class SecurityStateService implements OnDestroy {
       rootCauseHypothesis: row.root_cause_hypothesis || undefined,
       analystAssigned: row.analyst_assigned || 'Aarya (Lead Forensic Investigator)',
       correlationReason: row.correlation_reason || 'Multi-stage Sysmon telemetry and Sigma signature correlation.',
-      notes: Array.isArray(row.notes) ? row.notes : [],
+      notes: Array.isArray(row.notes)
+        ? row.notes.map((n: any) => ({ ...n, timestamp: formatLocalTimestamp(n.timestamp) }))
+        : [],
       isSimulated: false
     };
   }
@@ -677,7 +679,7 @@ export class SecurityStateService implements OnDestroy {
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
       .map(e => ({
         id: `tl-${e.id}`,
-        timestamp: e.timestamp.split(' ')[1] ? `${e.timestamp.split(' ')[1]} UTC` : e.timestamp,
+        timestamp: formatLocalTimeOnly(e.timestamp),
         title: e.associatedRuleName || `${e.processName} (${e.category})`,
         description: e.commandLine,
         phase: e.category,
@@ -726,7 +728,7 @@ export class SecurityStateService implements OnDestroy {
           processName: ev.processName,
           imagePath: ev.imagePath || `C:\\Windows\\System32\\${ev.processName}`,
           commandLine: ev.commandLine,
-          startTime: ev.timestamp.split(' ')[1] ? `${ev.timestamp.split(' ')[1]} UTC` : ev.timestamp,
+          startTime: formatLocalTimeOnly(ev.timestamp),
           isSuspicious: ev.severity === 'Critical' || ev.severity === 'High',
           threatLevel: ev.severity === 'Informational' ? 'Benign' : ev.severity,
           associatedEventIds: [ev.id],
@@ -756,7 +758,7 @@ export class SecurityStateService implements OnDestroy {
       processName: 'explorer.exe',
       imagePath: 'C:\\Windows\\explorer.exe',
       commandLine: 'C:\\Windows\\explorer.exe',
-      startTime: roots[0]?.startTime || '08:15:00 UTC',
+      startTime: roots[0]?.startTime || formatLocalTimeOnly(new Date()),
       isSuspicious: false,
       threatLevel: 'Benign',
       associatedEventIds: [],
@@ -1180,7 +1182,7 @@ export class SecurityStateService implements OnDestroy {
     const baseMs = Date.now();
     const timeline: TimelineEvent[] = scenario.steps.map((st, i) => ({
       id: `tl-live-${baseMs}-${i}`,
-      timestamp: new Date(baseMs + i * 3000).toISOString().substring(11, 19) + ' UTC',
+      timestamp: formatLocalTimeOnly(new Date(baseMs + i * 3000)),
       title: st.title,
       description: st.description,
       phase: st.mitreTechniqueName || st.eventCategory,

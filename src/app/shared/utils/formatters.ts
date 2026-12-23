@@ -15,19 +15,66 @@ export function formatOsShort(os: string): string {
     .trim();
 }
 
-export function formatUtcTimestamp(ts: string | null | undefined): string {
-  if (!ts) return '';
-  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+UTC$/i.test(ts)) {
-    return ts;
+export function getLocalTimezoneLabel(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz === 'Asia/Kolkata' || tz === 'Asia/Calcutta' || new Date().getTimezoneOffset() === -330) {
+      return 'IST';
+    }
+    const parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date());
+    return parts.find(p => p.type === 'timeZoneName')?.value || 'Local';
+  } catch {
+    return 'Local';
   }
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return ts;
-  return d.toISOString().replace('T', ' ').substring(0, 19) + ' UTC';
+}
+
+function parseTimestamp(ts: string): Date | null {
+  const utcSpaceMatch = ts.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\s+UTC$/i);
+  if (utcSpaceMatch) {
+    const parsed = new Date(`${utcSpaceMatch[1]}T${utcSpaceMatch[2]}Z`);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const parsed = new Date(ts);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function formatLocalDatePart(d: Date): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function formatLocalTimePart(d: Date, includeSeconds = true): string {
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  if (!includeSeconds) {
+    return `${hh}:${min}`;
+  }
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${hh}:${min}:${ss}`;
+}
+
+export function formatLocalTimestamp(ts: string | null | undefined): string {
+  if (!ts) return '';
+  const d = parseTimestamp(ts);
+  if (!d) return ts;
+  return `${formatLocalDatePart(d)} ${formatLocalTimePart(d, true)} ${getLocalTimezoneLabel()}`;
+}
+
+export function formatLocalTimeOnly(input: string | Date): string {
+  const d = input instanceof Date ? input : parseTimestamp(input);
+  if (!d) return typeof input === 'string' ? input : '';
+  return `${formatLocalTimePart(d, true)} ${getLocalTimezoneLabel()}`;
+}
+
+export function formatUtcTimestamp(ts: string | null | undefined): string {
+  return formatLocalTimestamp(ts);
 }
 
 export function formatCompactTimestamp(ts: string): string {
-  const normalized = formatUtcTimestamp(ts);
-  const match = normalized.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})(?::\d{2})?(?:\s+UTC)?$/i);
+  const normalized = formatLocalTimestamp(ts);
+  const match = normalized.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})(?::\d{2})?(?:\s+\S+)?$/i);
   return match ? match[1] : normalized;
 }
 

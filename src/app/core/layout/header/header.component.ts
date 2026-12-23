@@ -8,6 +8,7 @@ import { UiLayoutService } from '../../services/ui-layout.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { ThemeSwitcherComponent } from '../../../shared/components/ui/theme-switcher.component';
 import { SeverityBadgeComponent } from '../../../shared/components/ui/severity-badge.component';
+import { formatLocalTimeOnly } from '../../../shared/utils/formatters';
 
 interface QuickSearchHit {
   type: 'Endpoint' | 'Incident' | 'Rule' | 'Evidence';
@@ -440,11 +441,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   }
 
   private updateClock(): void {
-    const now = new Date();
-    const h = String(now.getUTCHours()).padStart(2, '0');
-    const m = String(now.getUTCMinutes()).padStart(2, '0');
-    const s = String(now.getUTCSeconds()).padStart(2, '0');
-    this.currentUtcTime = `${h}:${m}:${s} UTC`;
+    this.currentUtcTime = formatLocalTimeOnly(new Date());
   }
 
   private updatePageTitle(): void {
